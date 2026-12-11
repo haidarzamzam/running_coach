@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/workouts.dart';
+import 'workout_widgets.dart';
 
 /// Indonesian day names, Monday first.
 const dayShort = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -52,25 +52,39 @@ class ProgramScope extends InheritedWidget {
 }
 
 typedef StartWorkoutCallback =
-    void Function(BuildContext context, Workout workout);
+    void Function(BuildContext context, WorkoutView workout);
+
+/// Runs a free-form action from generated UI (before-secure only).
+typedef FreeActionCallback =
+    void Function(BuildContext context, String label, String action);
 
 class ProgramController extends ChangeNotifier {
-  ProgramController({this.onStartWorkout});
+  ProgramController({this.onStartWorkout, this.onFreeAction});
 
   /// Opens the workout. Set by the home screen.
   StartWorkoutCallback? onStartWorkout;
 
-  final Map<int, GlobalKey> _dayKeys = {};
+  /// Executes an arbitrary action string straight from the model.
+  FreeActionCallback? onFreeAction;
+
+  final Map<int, BuildContext> _dayAnchors = {};
   Set<String> _changed = const {};
 
   /// Component IDs replaced by the last partial update.
   Set<String> get changedIds => _changed;
 
-  GlobalKey keyForDay(int day) => _dayKeys.putIfAbsent(day, GlobalKey.new);
+  void _register(int day, BuildContext ctx) {
+    final existing = _dayAnchors[day];
+    if (existing == null || !existing.mounted) _dayAnchors[day] = ctx;
+  }
+
+  void _unregister(int day, BuildContext ctx) {
+    if (identical(_dayAnchors[day], ctx)) _dayAnchors.remove(day);
+  }
 
   void scrollToDay(int day) {
-    final ctx = _dayKeys[day]?.currentContext;
-    if (ctx == null) return;
+    final ctx = _dayAnchors[day];
+    if (ctx == null || !ctx.mounted) return;
     Scrollable.ensureVisible(
       ctx,
       duration: const Duration(milliseconds: 350),
@@ -84,9 +98,54 @@ class ProgramController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void clear() {
+  void clearChanged() {
+    if (_changed.isEmpty) return;
     _changed = const {};
-    _dayKeys.clear();
     notifyListeners();
   }
+}
+
+/// Marks [child] as the scroll target for [day] in the week strip.
+class DayAnchor extends StatefulWidget {
+  const DayAnchor({super.key, required this.day, required this.child});
+
+  final int? day;
+  final Widget child;
+
+  @override
+  State<DayAnchor> createState() => _DayAnchorState();
+}
+
+class _DayAnchorState extends State<DayAnchor> {
+  ProgramController? _ctrl;
+  int? _day;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(DayAnchor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    final ctrl = ProgramScope.maybeOf(context);
+    if (_ctrl != null && _day != null) _ctrl!._unregister(_day!, context);
+    _ctrl = ctrl;
+    _day = widget.day;
+    if (ctrl != null && _day != null) ctrl._register(_day!, context);
+  }
+
+  @override
+  void dispose() {
+    if (_ctrl != null && _day != null) _ctrl!._unregister(_day!, context);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
