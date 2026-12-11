@@ -4,7 +4,15 @@ import 'workout_widgets.dart';
 
 /// Indonesian day names, Monday first.
 const dayShort = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-const dayLong = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+const dayLong = [
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+  'Minggu',
+];
 
 /// Parses a day from model output: "Senin", "sen", "Monday", "1".
 /// Returns 0..6 (Monday first) or null.
@@ -42,21 +50,25 @@ class ProgramScope extends InheritedWidget {
 
   final ProgramController controller;
 
-  static ProgramController? maybeOf(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<ProgramScope>()
-      ?.controller;
+  static ProgramController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ProgramScope>()?.controller;
 
   @override
   bool updateShouldNotify(ProgramScope oldWidget) =>
       controller != oldWidget.controller;
 }
 
-typedef StartWorkoutCallback =
-    void Function(BuildContext context, WorkoutView workout);
+typedef StartWorkoutCallback = void Function(
+  BuildContext context,
+  WorkoutView workout,
+);
 
 /// Runs a free-form action from generated UI (before-secure only).
-typedef FreeActionCallback =
-    void Function(BuildContext context, String label, String action);
+typedef FreeActionCallback = void Function(
+  BuildContext context,
+  String label,
+  String action,
+);
 
 class ProgramController extends ChangeNotifier {
   ProgramController({this.onStartWorkout, this.onFreeAction});

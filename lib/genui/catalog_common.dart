@@ -23,7 +23,9 @@ double? number(Object? data, String key) {
   if (data is! Map) return null;
   final v = data[key];
   if (v is num) return v.toDouble();
-  if (v is String) return double.tryParse(v.replaceAll(',', '.').split(' ').first);
+  if (v is String) {
+    return double.tryParse(v.replaceAll(',', '.').split(' ').first);
+  }
   return null;
 }
 

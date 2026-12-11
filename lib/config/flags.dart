@@ -134,14 +134,11 @@ class AppFlags extends ChangeNotifier {
       debugPrint('Remote Config fetch failed, using defaults: $e');
     }
     _readRemote();
-    _rcSub = rc.onConfigUpdated.listen(
-      (_) async {
-        await rc.activate();
-        _readRemote();
-        notifyListeners();
-      },
-      onError: (Object e) => debugPrint('Remote Config listener error: $e'),
-    );
+    _rcSub = rc.onConfigUpdated.listen((_) async {
+      await rc.activate();
+      _readRemote();
+      notifyListeners();
+    }, onError: (Object e) => debugPrint('Remote Config listener error: $e'));
   }
 
   void _readRemote() {
@@ -155,7 +152,9 @@ class AppFlags extends ChangeNotifier {
     _remoteGenuiEnabled = isRemote('genui_enabled')
         ? rc.getBool('genui_enabled')
         : null;
-    _remoteModel = isRemote('gemini_model') ? rc.getString('gemini_model') : null;
+    _remoteModel = isRemote('gemini_model')
+        ? rc.getString('gemini_model')
+        : null;
   }
 
   Future<void> setPanelMode(SecurityMode mode) async {

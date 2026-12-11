@@ -46,7 +46,11 @@ class UserProfile {
 
   String get chipLabel => '${goal.code} · ${goal.programWeeks} minggu';
 
-  UserProfile copyWith({Goal? goal, int? currentLongestRunKm, int? daysPerWeek}) {
+  UserProfile copyWith({
+    Goal? goal,
+    int? currentLongestRunKm,
+    int? daysPerWeek,
+  }) {
     return UserProfile(
       goal: goal ?? this.goal,
       currentLongestRunKm: currentLongestRunKm ?? this.currentLongestRunKm,
@@ -74,7 +78,8 @@ class ProfileStore {
     return UserProfile(
       goal: Goal.fromCode(prefs.getString(_kGoal)),
       currentLongestRunKm:
-          prefs.getInt(_kLongest) ?? UserProfile.demoDefault.currentLongestRunKm,
+          prefs.getInt(_kLongest) ??
+          UserProfile.demoDefault.currentLongestRunKm,
       daysPerWeek: prefs.getInt(_kDays) ?? UserProfile.demoDefault.daysPerWeek,
     );
   }

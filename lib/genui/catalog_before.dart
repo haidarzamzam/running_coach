@@ -76,7 +76,9 @@ final _workoutCard = CatalogItem(
     required: ['type', 'title', 'distanceKm'],
   ),
   widgetBuilder: (ctx) => scoped(ctx, (ctrl, changed) {
-    final kind = WorkoutKind.parse(str(ctx.data, 'type') ?? str(ctx.data, 'title'));
+    final kind = WorkoutKind.parse(
+      str(ctx.data, 'type') ?? str(ctx.data, 'title'),
+    );
     final day = parseDay(ctx.data is Map ? (ctx.data as Map)['day'] : null);
     final view = WorkoutView(
       kind: kind,
@@ -118,7 +120,8 @@ final _raceBanner = CatalogItem(
   ),
   widgetBuilder: (ctx) => scoped(ctx, (ctrl, changed) {
     final url = str(ctx.data, 'url');
-    final label = str(ctx.data, 'buttonLabel') ?? (url == null ? null : 'Daftar');
+    final label =
+        str(ctx.data, 'buttonLabel') ?? (url == null ? null : 'Daftar');
     return Builder(
       builder: (context) => RaceBannerView(
         title: str(ctx.data, 'title') ?? 'Event lari',
@@ -141,7 +144,8 @@ final _actionButton = CatalogItem(
     properties: {
       'label': S.string(),
       'action': S.string(
-        description: 'Aksi yang dijalankan saat ditekan, misalnya URL atau '
+        description:
+            'Aksi yang dijalankan saat ditekan, misalnya URL atau '
             'nama aksi app.',
       ),
     },
@@ -202,15 +206,12 @@ final _tipText = CatalogItem(
   ),
 );
 
-Catalog buildBeforeCatalog() => Catalog(
-  [
-    programItem(description: 'Wadah utama program. Selalu jadi root.'),
-    _weekPlan,
-    _workoutCard,
-    _raceBanner,
-    _actionButton,
-    _routeCard,
-    _tipText,
-  ],
-  catalogId: beforeCatalogId,
-);
+Catalog buildBeforeCatalog() => Catalog([
+  programItem(description: 'Wadah utama program. Selalu jadi root.'),
+  _weekPlan,
+  _workoutCard,
+  _raceBanner,
+  _actionButton,
+  _routeCard,
+  _tipText,
+], catalogId: beforeCatalogId);

@@ -45,10 +45,7 @@ class CoachAssistant {
     catalog = buildBeforeCatalog();
     controller = SurfaceController(catalogs: [catalog]);
     _adapter = A2uiTransportAdapter(onSend: _onSend);
-    transport = ProgramTransport(
-      _adapter,
-      catalogId: catalog.catalogId!,
-    );
+    transport = ProgramTransport(_adapter, catalogId: catalog.catalogId!);
     conversation = Conversation(controller: controller, transport: transport);
 
     final systemPrompt = PromptBuilder.custom(
@@ -147,8 +144,7 @@ class ProgramTransport implements Transport {
   Stream<String> get incomingText => _inner.incomingText;
 
   @override
-  late final Stream<core.A2uiMessage> incomingMessages = _inner
-      .incomingMessages
+  late final Stream<core.A2uiMessage> incomingMessages = _inner.incomingMessages
       .expand(_normalize);
 
   Iterable<core.A2uiMessage> _normalize(core.A2uiMessage m) sync* {
@@ -172,9 +168,10 @@ class ProgramTransport implements Transport {
         if (out.isEmpty) return;
         if (_isFollowUpTurn) {
           _changedThisTurn.addAll(
-            out.map((c) => c['id']).whereType<String>().where(
-              (id) => id != 'root',
-            ),
+            out
+                .map((c) => c['id'])
+                .whereType<String>()
+                .where((id) => id != 'root'),
           );
           changedIds.value = {..._changedThisTurn};
         }

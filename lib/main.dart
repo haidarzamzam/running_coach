@@ -101,9 +101,8 @@ class _RunningCoachAppState extends State<RunningCoachApp> {
       builder: _textScale == null
           ? null
           : (context, child) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: TextScaler.linear(_textScale!)),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(_textScale!)),
               child: child!,
             ),
       home: profile == null

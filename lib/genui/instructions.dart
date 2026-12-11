@@ -27,8 +27,18 @@ ATURAN TAMPILAN:
 String _todayLine() {
   final now = DateTime.now();
   const months = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
-    'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
   ];
   return 'Hari ini ${dayLong[now.weekday - 1]}, '
       '${now.day} ${months[now.month - 1]} ${now.year}.';

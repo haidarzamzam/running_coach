@@ -192,9 +192,7 @@ class _GoalCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(
-                      child: Text(goal.label, style: t.titleMedium),
-                    ),
+                    Expanded(child: Text(goal.label, style: t.titleMedium)),
                     Icon(
                       selected
                           ? Icons.check_circle_rounded
@@ -219,10 +217,7 @@ class _GoalCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  'Program ${goal.programWeeks} minggu',
-                  style: t.bodySmall,
-                ),
+                Text('Program ${goal.programWeeks} minggu', style: t.bodySmall),
               ],
             ),
           ),

@@ -26,7 +26,9 @@ class _SecretTapDetectorState extends State<SecretTapDetector> {
 
   void _onTap() {
     final now = DateTime.now();
-    _count = now.difference(_last) > const Duration(seconds: 2) ? 1 : _count + 1;
+    _count = now.difference(_last) > const Duration(seconds: 2)
+        ? 1
+        : _count + 1;
     _last = now;
     if (_count >= widget.taps) {
       _count = 0;
@@ -111,10 +113,7 @@ class _DemoPanel extends StatelessWidget {
               onChanged: flags.setPanelGenuiEnabled,
             ),
             const SizedBox(height: Gap.s),
-            Text(
-              'Model: ${flags.geminiModel}',
-              style: t.bodySmall,
-            ),
+            Text('Model: ${flags.geminiModel}', style: t.bodySmall),
             const SizedBox(height: Gap.m),
             Text('Tema', style: t.titleMedium),
             const SizedBox(height: Gap.s),

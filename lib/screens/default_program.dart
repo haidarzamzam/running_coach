@@ -93,7 +93,8 @@ class DefaultProgram extends StatelessWidget {
       blocks: [
         ProgramBlock(
           child: WeekPlanView(
-            title: 'Program bawaan ${profile.goal.code} · minggu 1 '
+            title:
+                'Program bawaan ${profile.goal.code} · minggu 1 '
                 'dari ${profile.goal.programWeeks}',
             days: days,
             onTapDay: ctrl?.scrollToDay,
@@ -123,7 +124,8 @@ class DefaultProgram extends StatelessWidget {
             ),
         const ProgramBlock(
           child: TipTextView(
-            text: 'Lari easy beneran santai ya. Kalau napas sudah ngos-ngosan, '
+            text:
+                'Lari easy beneran santai ya. Kalau napas sudah ngos-ngosan, '
                 'pelankan sampai bisa ngobrol lagi.',
           ),
         ),

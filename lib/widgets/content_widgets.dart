@@ -221,9 +221,8 @@ class RaceBannerView extends StatelessWidget {
                     if (d != null)
                       Text(
                         '${d.year}',
-                        style: RunText.label(color: c.muted).copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
+                        style: RunText.label(color: c.muted)
+                            .copyWith(fontWeight: FontWeight.w500),
                       ),
                   ],
                 ),
@@ -238,7 +237,10 @@ class RaceBannerView extends StatelessWidget {
                     Text(title, style: t.titleLarge),
                     if (subtitle != null && subtitle!.isNotEmpty) ...[
                       const SizedBox(height: 4),
-                      Text(subtitle!, style: t.bodyMedium?.copyWith(color: c.muted)),
+                      Text(
+                        subtitle!,
+                        style: t.bodyMedium?.copyWith(color: c.muted),
+                      ),
                     ],
                   ],
                 ),
@@ -357,9 +359,10 @@ class _SkeletonCardState extends State<SkeletonCard>
       ),
     );
     return FadeTransition(
-      opacity: Tween(begin: 0.55, end: 1.0).animate(
-        CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-      ),
+      opacity: Tween(
+        begin: 0.55,
+        end: 1.0,
+      ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut)),
       child: RunCard(
         child: SizedBox(
           height: widget.height,

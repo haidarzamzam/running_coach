@@ -48,7 +48,8 @@ class _RunCardState extends State<RunCard> {
   @override
   Widget build(BuildContext context) {
     final c = RunColors.of(context);
-    final border = widget.borderColor ??
+    final border =
+        widget.borderColor ??
         (widget.highlight
             ? c.accent
             : _hover
@@ -61,12 +62,11 @@ class _RunCardState extends State<RunCard> {
         duration: const Duration(milliseconds: 160),
         padding: widget.padding,
         decoration: BoxDecoration(
-          color: _hover ? Color.alphaBlend(c.ink.withValues(alpha: 0.025), c.surface) : c.surface,
+          color: _hover
+              ? Color.alphaBlend(c.ink.withValues(alpha: 0.025), c.surface)
+              : c.surface,
           borderRadius: BorderRadius.circular(Radii.card),
-          border: Border.all(
-            color: border,
-            width: widget.highlight ? 2 : 1,
-          ),
+          border: Border.all(color: border, width: widget.highlight ? 2 : 1),
         ),
         child: widget.child,
       ),
@@ -270,10 +270,7 @@ class _Metric extends StatelessWidget {
         Icon(icon, size: 18, color: c.muted),
         const SizedBox(width: 6),
         Flexible(
-          child: Text(
-            text,
-            style: RunText.metricUnit(20, color: c.ink),
-          ),
+          child: Text(text, style: RunText.metricUnit(20, color: c.ink)),
         ),
       ],
     );
@@ -311,9 +308,8 @@ class EffortBar extends StatelessWidget {
           const SizedBox(width: Gap.s + 4),
           Text(
             effortLabel(e),
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: c.muted,
-            ),
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(color: c.muted),
           ),
         ],
       ),
@@ -453,11 +449,14 @@ class _DayPill extends StatelessWidget {
     final kind = entry?.kind ?? WorkoutKind.rest;
     final km = entry?.distanceKm ?? 0;
     final isRest = kind == WorkoutKind.rest || km == 0;
-    final label = isRest ? 'Rest' : '${km.toStringAsFixed(km % 1 == 0 ? 0 : 1)} km';
+    final label = isRest
+        ? 'Rest'
+        : '${km.toStringAsFixed(km % 1 == 0 ? 0 : 1)} km';
 
     return Semantics(
       button: onTap != null,
-      label: '${dayLong[day]}, ${kind.label}, $label${isToday ? ', hari ini' : ''}',
+      label:
+          '${dayLong[day]}, ${kind.label}, $label${isToday ? ', hari ini' : ''}',
       excludeSemantics: true,
       child: Material(
         color: c.surfaceRaised,
