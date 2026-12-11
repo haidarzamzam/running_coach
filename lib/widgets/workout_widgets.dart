@@ -181,15 +181,15 @@ class WorkoutCardView extends StatelessWidget {
                 const SizedBox(width: Gap.s),
                 const UpdatedTag(),
               ],
-              const Spacer(),
-              if (day != null)
-                Flexible(
-                  child: Text(
-                    dayLong[day],
-                    style: t.labelLarge?.copyWith(color: c.muted),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+              const SizedBox(width: Gap.s),
+              Expanded(
+                child: Text(
+                  day == null ? '' : dayLong[day],
+                  textAlign: TextAlign.end,
+                  style: t.labelLarge?.copyWith(color: c.muted),
+                  overflow: TextOverflow.ellipsis,
                 ),
+              ),
             ],
           ),
           const SizedBox(height: Gap.m),

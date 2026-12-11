@@ -80,6 +80,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         const SizedBox(height: Gap.s),
                         SegmentedButton<int>(
                           showSelectedIcon: false,
+                          expandedInsets: EdgeInsets.zero,
                           style: SegmentedButton.styleFrom(
                             minimumSize: const Size(56, 48),
                             selectedBackgroundColor: c.accent,
