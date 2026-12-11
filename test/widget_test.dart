@@ -12,7 +12,7 @@ void main() {
     final flags = AppFlags();
     await flags.init();
     await tester.pumpWidget(RunningCoachApp(flags: flags));
-    expect(find.text('Asisten Latihan'), findsOneWidget);
+    expect(find.text('Mau lari sejauh apa?'), findsOneWidget);
   });
 
   test('panel choice beats Remote Config, which beats build value', () {
