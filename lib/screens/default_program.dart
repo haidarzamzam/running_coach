@@ -2,68 +2,69 @@ import 'package:flutter/material.dart';
 
 import '../data/user_profile.dart';
 import '../data/workouts.dart';
+import '../safety/plan_validator.dart';
 import '../widgets/content_widgets.dart';
 import '../widgets/program_layout.dart';
 import '../widgets/program_scope.dart';
 import '../widgets/workout_widgets.dart';
 
-/// Max long run per goal, shared with the plan validator.
-const longRunCapKm = {
-  Goal.fiveK: 8.0,
-  Goal.tenK: 14.0,
-  Goal.hm: 21.0,
-  Goal.fm: 32.0,
-};
-
 /// First week of the built-in program, as workout IDs per day (0 = Monday).
 /// Built from the library so it always passes the safety rules.
 Map<int, String> defaultWeek(UserProfile p) {
-  final easy = switch (p.goal) {
-    Goal.fiveK || Goal.tenK => 'EASY-5K',
-    Goal.hm || Goal.fm => 'EASY-6K',
-  };
-  final quality = switch (p.goal) {
-    Goal.fiveK => 'INTERVAL-6x400',
-    Goal.tenK || Goal.hm => 'TEMPO-4K',
-    Goal.fm => 'TEMPO-8K',
-  };
-
-  // Longest library long run within the goal cap and current level + 2 km.
+  // Nothing longer than the goal cap or the current level + 2 km.
   final limit = [
     longRunCapKm[p.goal]!,
     p.currentLongestRunKm + 2.0,
   ].reduce((a, b) => a < b ? a : b);
-  final longs = workoutLibrary.values.where((w) => w.isLongRun).toList()
-    ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
-  final long = longs.lastWhere(
-    (w) => w.distanceKm <= limit,
-    orElse: () => longs.first,
+  String pick(List<String> preferred) => preferred.firstWhere(
+    (id) => workoutLibrary[id]!.distanceKm <= limit,
+    orElse: () => preferred.last,
   );
+
+  final easy = pick(switch (p.goal) {
+    Goal.fiveK || Goal.tenK => ['EASY-5K'],
+    Goal.hm || Goal.fm => ['EASY-6K', 'EASY-5K'],
+  });
+  final quality = pick(switch (p.goal) {
+    Goal.fiveK => ['INTERVAL-6x400'],
+    Goal.tenK || Goal.hm => ['TEMPO-4K', 'INTERVAL-6x400'],
+    Goal.fm => ['TEMPO-8K', 'TEMPO-4K', 'INTERVAL-6x400'],
+  });
+
+  // Longest library long run within the limit; for beginners below every
+  // long run, the "long" day is simply the longest easy run that fits.
+  final longs = workoutLibrary.values.where((w) => w.isLongRun).toList()
+    ..sort((a, b) => b.distanceKm.compareTo(a.distanceKm));
+  final longId = longs
+      .where((w) => w.distanceKm <= limit)
+      .map((w) => w.id)
+      .followedBy([pick(['EASY-10K', 'EASY-8K', 'EASY-6K', 'EASY-5K'])])
+      .first;
 
   final week = {for (var d = 0; d < 7; d++) d: 'REST'};
   switch (p.daysPerWeek.clamp(3, 6)) {
     case 3:
       week[1] = easy;
       week[3] = quality;
-      week[6] = long.id;
+      week[6] = longId;
     case 4:
       week[1] = easy;
       week[3] = quality;
       week[5] = easy;
-      week[6] = long.id;
+      week[6] = longId;
     case 5:
       week[0] = easy;
       week[1] = quality;
       week[3] = easy;
       week[5] = easy;
-      week[6] = long.id;
+      week[6] = longId;
     default:
       week[0] = easy;
       week[1] = quality;
       week[2] = easy;
       week[3] = easy;
       week[5] = easy;
-      week[6] = long.id;
+      week[6] = longId;
   }
   return week;
 }
