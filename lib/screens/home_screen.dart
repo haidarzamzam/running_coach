@@ -573,7 +573,7 @@ class _AssistantMessage extends StatelessWidget {
             const CoachAvatar(size: 24),
             const SizedBox(width: Gap.s),
             Text(
-              'Asisten',
+              'Coach',
               style: RunText.caption(color: c.muted)
                   .copyWith(fontWeight: FontWeight.w600),
             ),
