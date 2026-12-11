@@ -1,0 +1,49 @@
+{
+  // Run and Debug (Cmd+Shift+D) or F5 runs the selected configuration.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Chrome · Sebelum Secure",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "args": ["--dart-define=MODE=before"]
+    },
+    {
+      "name": "Chrome · Sesudah Secure",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "args": ["--dart-define=MODE=after"]
+    },
+    {
+      // Needs dart_defines.json in the project root (ignored by git), e.g.
+      // {"APP_CHECK_DEBUG_TOKEN": "<token registered in Firebase Console>"}
+      "name": "Chrome · Sesudah Secure + App Check token",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "args": [
+        "--dart-define=MODE=after",
+        "--dart-define-from-file=dart_defines.json"
+      ]
+    },
+    {
+      "name": "Chrome · teks 200%",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "args": ["--dart-define=TEXT_SCALE=2"]
+    },
+    {
+      "name": "Perangkat terpilih (Android/macOS)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart"
+    }
+  ]
+}
