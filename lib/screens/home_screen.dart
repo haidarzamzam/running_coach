@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:genui/genui.dart' show Surface;
 
 import '../config/flags.dart';
+import '../demo/demo_panel.dart';
 import '../data/user_profile.dart';
 import '../genui/assistant.dart';
 import '../genui/catalog_common.dart';
@@ -143,6 +144,10 @@ class HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  void openDemoPanel() {
+    showDemoPanel(context, flags: widget.flags, onResetSurface: resetSurface);
+  }
+
   Future<void> _generate([String? text]) async {
     final prompt = (text ?? _input.text).trim();
     if (prompt.isEmpty || _phase == _Phase.composing) return;
@@ -210,7 +215,10 @@ class HomeScreenState extends State<HomeScreen> {
       child: Scaffold(
         appBar: AppBar(
           titleSpacing: Gap.m,
-          title: const Text('Asisten Latihan'),
+          title: SecretTapDetector(
+            onTriggered: openDemoPanel,
+            child: const Text('Asisten Latihan'),
+          ),
           actions: [
             ModeLabel(mode: widget.flags.securityMode),
             const SizedBox(width: Gap.s),

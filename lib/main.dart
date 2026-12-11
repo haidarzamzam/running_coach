@@ -85,12 +85,19 @@ class _RunningCoachAppState extends State<RunningCoachApp> {
   @override
   Widget build(BuildContext context) {
     final profile = _profile;
+    return ListenableBuilder(
+      listenable: widget.flags,
+      builder: (context, _) => _app(profile),
+    );
+  }
+
+  Widget _app(UserProfile? profile) {
     return MaterialApp(
       title: 'Asisten Latihan',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
-      themeMode: ThemeMode.dark,
+      themeMode: widget.flags.themeMode,
       builder: _textScale == null
           ? null
           : (context, child) => MediaQuery(

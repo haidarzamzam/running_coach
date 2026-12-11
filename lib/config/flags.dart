@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_remote_config/firebase_remote_config.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -54,6 +55,7 @@ class AppFlags extends ChangeNotifier {
 
   static const _kPanelMode = 'panel.securityMode';
   static const _kPanelGenui = 'panel.genuiEnabled';
+  static const _kTheme = 'panel.themeMode';
 
   final FirebaseRemoteConfig? _rc;
   StreamSubscription<RemoteConfigUpdate>? _rcSub;
@@ -63,6 +65,10 @@ class AppFlags extends ChangeNotifier {
   bool? _remoteSecureMode;
   bool? _remoteGenuiEnabled;
   String? _remoteModel;
+  ThemeMode _themeMode = ThemeMode.dark;
+
+  /// Dark first; light can be picked in the demo panel.
+  ThemeMode get themeMode => _themeMode;
 
   SecurityMode get securityMode => resolveSecurityMode(
     panelChoice: _panelMode,
@@ -103,6 +109,9 @@ class AppFlags extends ChangeNotifier {
             orElse: () => SecurityMode.beforeSecure,
           );
     _panelGenuiEnabled = prefs.getBool(_kPanelGenui);
+    _themeMode = prefs.getString(_kTheme) == 'light'
+        ? ThemeMode.light
+        : ThemeMode.dark;
 
     final rc = _rc;
     if (rc == null) return;
@@ -161,6 +170,13 @@ class AppFlags extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kPanelGenui, enabled);
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kTheme, mode == ThemeMode.light ? 'light' : 'dark');
   }
 
   /// Drops the panel's choices so Remote Config / build values apply again.
