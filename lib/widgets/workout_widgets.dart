@@ -13,10 +13,11 @@ class KindChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: kind.color,
+        color: kind.pastel,
         borderRadius: BorderRadius.circular(Radii.tag),
+        border: Border.all(color: GdgColors.black),
       ),
       child: Text(
         kind.label,
@@ -26,7 +27,7 @@ class KindChip extends StatelessWidget {
   }
 }
 
-/// Card surface: white on the page background, one hairline, no shadow.
+/// Card surface: white on the off-white page, a black outline, no shadow.
 class RunCard extends StatefulWidget {
   const RunCard({
     super.key,
@@ -56,13 +57,13 @@ class _RunCardState extends State<RunCard> {
     final border = widget.highlight
         ? c.accent
         : _hover
-        ? c.muted.withValues(alpha: 0.35)
-        : c.outline;
+        ? c.accent.withValues(alpha: 0.6)
+        : c.stroke;
     final radius = BorderRadius.circular(Radii.card);
     Widget child = Padding(padding: widget.padding, child: widget.child);
     if (widget.clip) {
       child = ClipRRect(
-        borderRadius: BorderRadius.circular(Radii.card - 1),
+        borderRadius: BorderRadius.circular(Radii.card - strokeWidth),
         child: child,
       );
     }
@@ -74,7 +75,7 @@ class _RunCardState extends State<RunCard> {
         decoration: BoxDecoration(
           color: c.surface,
           borderRadius: radius,
-          border: Border.all(color: border),
+          border: Border.all(color: border, width: strokeWidth),
         ),
         child: child,
       ),
@@ -88,16 +89,16 @@ class UpdatedTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = RunColors.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: c.accent.withValues(alpha: 0.12),
+        color: GdgColors.pastelBlue,
         borderRadius: BorderRadius.circular(Radii.tag),
+        border: Border.all(color: GdgColors.black),
       ),
       child: Text(
         'Diperbarui',
-        style: RunText.caption(color: c.accent).copyWith(fontSize: 12),
+        style: RunText.caption(color: GdgColors.black).copyWith(fontSize: 11.5),
       ),
     );
   }

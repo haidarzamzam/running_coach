@@ -599,7 +599,6 @@ class _UserBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = RunColors.of(context);
     return Align(
       alignment: Alignment.centerRight,
       child: FractionallySizedBox(
@@ -613,18 +612,19 @@ class _UserBubble extends StatelessWidget {
               vertical: Gap.s + 4,
             ),
             decoration: BoxDecoration(
-              color: c.accent,
+              color: GdgColors.pastelBlue,
+              border: Border.all(color: GdgColors.black, width: strokeWidth),
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(Radii.card),
                 topRight: Radius.circular(Radii.card),
                 bottomLeft: Radius.circular(Radii.card),
-                bottomRight: Radius.circular(Radii.tag),
+                bottomRight: Radius.circular(6),
               ),
             ),
             child: Text(
               text,
               style: Theme.of(context).textTheme.bodyLarge
-                  ?.copyWith(color: c.onAccent),
+                  ?.copyWith(color: GdgColors.black),
             ),
           ),
         ),
@@ -660,9 +660,9 @@ class HeaderChip extends StatelessWidget {
     final chip = Material(
       color: tone == null ? c.surface : tone.withValues(alpha: 0.10),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.tag + 2),
+        borderRadius: BorderRadius.circular(Radii.pill),
         side: BorderSide(
-          color: tone == null ? c.outline : tone.withValues(alpha: 0.25),
+          color: tone == null ? c.stroke : tone.withValues(alpha: 0.6),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -819,7 +819,7 @@ class PromptBar extends StatelessWidget {
                         dimension: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: c.onAccent,
+                          color: c.surface,
                         ),
                       )
                     : const Icon(Icons.arrow_upward_rounded),
@@ -831,7 +831,7 @@ class PromptBar extends StatelessWidget {
                         dimension: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: c.onAccent,
+                          color: c.surface,
                         ),
                       )
                     : const Text('Generate'),

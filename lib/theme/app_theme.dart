@@ -10,29 +10,56 @@ abstract final class Gap {
   static const double xl = 32;
 }
 
-/// Three radii only: cards, controls (buttons, inputs) and small tags.
+/// Radii from the GDG deck: generous rounded cards, pill buttons and tags.
 abstract final class Radii {
-  static const double card = 16;
-  static const double control = 12;
-  static const double tag = 6;
+  static const double card = 24;
+  static const double control = 20;
+  static const double tag = 999;
   static const double pill = 999;
+}
+
+/// Outline width of cards, chips and bubbles (1.5 pt in the GDG deck).
+const double strokeWidth = 1.5;
+
+/// Google's core colours and their pastels, as used in the GDG deck.
+abstract final class GdgColors {
+  static const blue = Color(0xFF4285F4);
+  static const red = Color(0xFFEA4335);
+  static const yellow = Color(0xFFFBBC04);
+  static const green = Color(0xFF34A853);
+  static const pink = Color(0xFFFF7DAF);
+  static const grey = Color(0xFF9AA0A6);
+
+  static const pastelBlue = Color(0xFFC3ECF6);
+  static const pastelRed = Color(0xFFF8D8D8);
+  static const pastelYellow = Color(0xFFFFE7A5);
+  static const pastelGreen = Color(0xFFCCF6C5);
+  static const pastelPink = Color(0xFFFFDCEA);
+  static const offWhite = Color(0xFFF0F0F0);
+  static const black = Color(0xFF1E1E1E);
 }
 
 /// Kind of workout. Every kind has a colour *and* a text label, so the
 /// colour is never the only signal.
 enum WorkoutKind {
-  easy('EASY', Color(0xFF3CCB7F), Color(0xFF0F1113)),
-  tempo('TEMPO', Color(0xFFF5B93E), Color(0xFF0F1113)),
-  interval('INTERVAL', Color(0xFFFF5D5D), Color(0xFF0F1113)),
-  long('LONG', Color(0xFF5AA9FF), Color(0xFF0F1113)),
-  racePace('RACE PACE', Color(0xFFF5B93E), Color(0xFF0F1113)),
-  rest('REST', Color(0xFF6B7178), Color(0xFFFFFFFF));
+  easy('EASY', GdgColors.green, GdgColors.pastelGreen),
+  tempo('TEMPO', GdgColors.yellow, GdgColors.pastelYellow),
+  interval('INTERVAL', GdgColors.red, GdgColors.pastelRed),
+  long('LONG', GdgColors.blue, GdgColors.pastelBlue),
+  racePace('RACE PACE', GdgColors.pink, GdgColors.pastelPink),
+  rest('REST', GdgColors.grey, GdgColors.offWhite);
 
-  const WorkoutKind(this.label, this.color, this.onColor);
+  const WorkoutKind(this.label, this.color, this.pastel);
 
   final String label;
+
+  /// Core colour: bars and effort segments.
   final Color color;
-  final Color onColor;
+
+  /// Pastel fill for the kind chip, always with black text.
+  final Color pastel;
+
+  Color get onColor => GdgColors.black;
 
   bool get isHard =>
       this == WorkoutKind.tempo ||
@@ -67,6 +94,7 @@ class RunColors extends ThemeExtension<RunColors> {
     required this.outline,
     required this.danger,
     required this.success,
+    required this.stroke,
   });
 
   final Color bg;
@@ -80,30 +108,35 @@ class RunColors extends ThemeExtension<RunColors> {
   final Color danger;
   final Color success;
 
+  /// Outline of cards, chips and bubbles: black on light, light on dark.
+  final Color stroke;
+
   static const dark = RunColors(
-    bg: Color(0xFF0F1113),
-    surface: Color(0xFF1A1D21),
-    surfaceRaised: Color(0xFF23272C),
-    ink: Color(0xFFF2F2EE),
-    muted: Color(0xFFA3A8AE),
-    accent: Color(0xFF3D7BFF),
-    onAccent: Color(0xFFFFFFFF),
-    outline: Color(0xFF30353B),
-    danger: Color(0xFFFF6B6B),
-    success: Color(0xFF3CCB7F),
+    bg: Color(0xFF161616),
+    surface: GdgColors.black,
+    surfaceRaised: Color(0xFF2E2F33),
+    ink: GdgColors.offWhite,
+    muted: Color(0xFFBDC1C6),
+    accent: Color(0xFF8AB4F8),
+    onAccent: GdgColors.black,
+    outline: Color(0xFF3C4043),
+    danger: Color(0xFFF28B82),
+    success: Color(0xFF81C995),
+    stroke: Color(0xFF9AA0A6),
   );
 
   static const light = RunColors(
-    bg: Color(0xFFF7F7F5),
+    bg: GdgColors.offWhite,
     surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFF0F0ED),
-    ink: Color(0xFF15171A),
-    muted: Color(0xFF5E636A),
-    accent: Color(0xFF2559E0),
+    surfaceRaised: GdgColors.offWhite,
+    ink: GdgColors.black,
+    muted: Color(0xFF5F6368),
+    accent: Color(0xFF1A73E8),
     onAccent: Color(0xFFFFFFFF),
-    outline: Color(0xFFE4E4E0),
-    danger: Color(0xFFC62828),
-    success: Color(0xFF1B7F4B),
+    outline: Color(0xFFDADCE0),
+    danger: Color(0xFFC5221F),
+    success: Color(0xFF137333),
+    stroke: GdgColors.black,
   );
 
   static RunColors of(BuildContext context) =>
@@ -121,6 +154,7 @@ class RunColors extends ThemeExtension<RunColors> {
     Color? outline,
     Color? danger,
     Color? success,
+    Color? stroke,
   }) {
     return RunColors(
       bg: bg ?? this.bg,
@@ -133,6 +167,7 @@ class RunColors extends ThemeExtension<RunColors> {
       outline: outline ?? this.outline,
       danger: danger ?? this.danger,
       success: success ?? this.success,
+      stroke: stroke ?? this.stroke,
     );
   }
 
@@ -150,45 +185,48 @@ class RunColors extends ThemeExtension<RunColors> {
       outline: Color.lerp(outline, other.outline, t)!,
       danger: Color.lerp(danger, other.danger, t)!,
       success: Color.lerp(success, other.success, t)!,
+      stroke: Color.lerp(stroke, other.stroke, t)!,
     );
   }
 }
 
-/// Type scale 48/32/22/16/14. Metric numbers use Barlow Condensed with
-/// tabular figures so digits do not jump while a timer runs.
+/// Type from the GDG deck: Google Sans for headlines and body, Roboto Mono
+/// for small labels. Metric numbers use tabular figures so digits do not
+/// jump while a timer runs.
 abstract final class RunText {
   static const _tabular = [FontFeature.tabularFigures()];
 
   static TextStyle metric(double size, {Color? color}) =>
-      GoogleFonts.barlowCondensed(
+      GoogleFonts.googleSans(
         fontSize: size,
         fontWeight: FontWeight.w700,
+        letterSpacing: -0.5,
         height: 1.0,
         color: color,
         fontFeatures: _tabular,
       );
 
   static TextStyle metricUnit(double size, {Color? color}) =>
-      GoogleFonts.barlowCondensed(
+      GoogleFonts.googleSans(
         fontSize: size,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         height: 1.0,
         color: color,
         fontFeatures: _tabular,
       );
 
   /// Small uppercase labels for workout kind chips only.
-  static TextStyle label({Color? color}) => GoogleFonts.inter(
+  static TextStyle label({Color? color}) => GoogleFonts.robotoMono(
     fontSize: 12,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.6,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.4,
     color: color,
   );
 
   /// Quiet sentence-case label above a group, e.g. "Catatan pelatih".
-  static TextStyle caption({Color? color}) => GoogleFonts.inter(
-    fontSize: 13,
-    fontWeight: FontWeight.w500,
+  static TextStyle caption({Color? color}) => GoogleFonts.robotoMono(
+    fontSize: 12.5,
+    fontWeight: FontWeight.w400,
     color: color,
   );
 }
@@ -221,9 +259,9 @@ ThemeData buildTheme(Brightness brightness) {
     colorScheme: scheme,
   );
   // google_fonts 9 builds its TextTheme helpers on package:material_ui, so
-  // apply the Inter family to Flutter's own TextTheme instead.
+  // apply the Google Sans family to Flutter's own TextTheme instead.
   final inter = base.textTheme.apply(
-    fontFamily: GoogleFonts.inter().fontFamily,
+    fontFamily: GoogleFonts.googleSans().fontFamily,
     bodyColor: c.ink,
     displayColor: c.ink,
   );
@@ -234,19 +272,20 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     headlineMedium: inter.headlineMedium?.copyWith(
       fontSize: 32,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       letterSpacing: -0.4,
     ),
     titleLarge: inter.titleLarge?.copyWith(
-      fontSize: 22,
-      fontWeight: FontWeight.w600,
+      fontSize: 24,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.2,
     ),
     titleMedium: inter.titleMedium?.copyWith(
       fontSize: 16,
       fontWeight: FontWeight.w600,
     ),
     titleSmall: inter.titleSmall?.copyWith(
-      fontSize: 15,
+      fontSize: 16,
       fontWeight: FontWeight.w600,
     ),
     bodyLarge: inter.bodyLarge?.copyWith(fontSize: 16, height: 1.4),
@@ -257,14 +296,12 @@ ThemeData buildTheme(Brightness brightness) {
       color: c.muted,
     ),
     labelLarge: inter.labelLarge?.copyWith(
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
+      fontSize: 15,
+      fontWeight: FontWeight.w500,
     ),
   );
 
-  final control = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(Radii.control),
-  );
+  const control = StadiumBorder();
   const minTarget = Size(48, 48);
 
   return base.copyWith(
@@ -288,13 +325,13 @@ ThemeData buildTheme(Brightness brightness) {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.card),
-        side: BorderSide(color: c.outline),
+        side: BorderSide(color: c.stroke, width: strokeWidth),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: c.accent,
-        foregroundColor: c.onAccent,
+        backgroundColor: c.ink,
+        foregroundColor: c.surface,
         minimumSize: minTarget,
         padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: 14),
         shape: control,
@@ -306,7 +343,7 @@ ThemeData buildTheme(Brightness brightness) {
         foregroundColor: c.ink,
         minimumSize: minTarget,
         padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: 14),
-        side: BorderSide(color: c.outline, width: 1.5),
+        side: BorderSide(color: c.stroke, width: strokeWidth),
         shape: control,
         textStyle: text.labelLarge,
       ),
@@ -324,10 +361,8 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     chipTheme: ChipThemeData(
       backgroundColor: c.surface,
-      side: BorderSide(color: c.outline),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.tag + 2),
-      ),
+      side: BorderSide(color: c.stroke, width: 1),
+      shape: const StadiumBorder(),
       labelStyle: text.bodyMedium?.copyWith(color: c.ink),
       padding: const EdgeInsets.symmetric(horizontal: Gap.s, vertical: 6),
     ),
@@ -340,15 +375,19 @@ ThemeData buildTheme(Brightness brightness) {
         vertical: 14,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Radii.control),
-        borderSide: BorderSide(color: c.outline),
+        borderRadius: BorderRadius.circular(Radii.control + 4),
+        borderSide: BorderSide(color: c.stroke, width: strokeWidth),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Radii.control),
-        borderSide: BorderSide(color: c.outline),
+        borderRadius: BorderRadius.circular(Radii.control + 4),
+        borderSide: BorderSide(color: c.stroke, width: strokeWidth),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Radii.control + 4),
+        borderSide: BorderSide(color: c.outline, width: strokeWidth),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Radii.control),
+        borderRadius: BorderRadius.circular(Radii.control + 4),
         borderSide: BorderSide(color: c.accent, width: 2),
       ),
     ),

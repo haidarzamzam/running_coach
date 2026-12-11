@@ -30,7 +30,7 @@ class RouteSketch extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: c.surfaceRaised,
-          borderRadius: BorderRadius.circular(Radii.tag + 2),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: CustomPaint(
           painter: _RoutePainter(
@@ -243,7 +243,7 @@ class RaceBannerView extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: c.surfaceRaised,
-          borderRadius: BorderRadius.circular(Radii.tag + 2),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

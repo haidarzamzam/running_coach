@@ -42,11 +42,10 @@ class _ProfileFormState extends State<ProfileForm> {
     final t = Theme.of(context).textTheme;
     final segmentStyle = SegmentedButton.styleFrom(
       minimumSize: const Size(56, 48),
-      selectedBackgroundColor: c.accent,
-      selectedForegroundColor: c.onAccent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.control),
-      ),
+      selectedBackgroundColor: c.ink,
+      selectedForegroundColor: c.surface,
+      side: BorderSide(color: c.stroke, width: strokeWidth),
+      shape: const StadiumBorder(),
     );
 
     Widget label(String text) => Padding(
@@ -147,8 +146,8 @@ class _Stepper extends StatelessWidget {
       padding: const EdgeInsets.all(Gap.xs),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(Radii.control),
-        border: Border.all(color: c.outline),
+        borderRadius: BorderRadius.circular(Radii.pill),
+        border: Border.all(color: c.stroke, width: strokeWidth),
       ),
       child: Row(
         children: [
