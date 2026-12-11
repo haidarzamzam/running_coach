@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "176669094307",
+    "project_id": "running-coach-demo",
+    "storage_bucket": "running-coach-demo.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:176669094307:android:40b9ebf6122300d768aa16",
+        "android_client_info": {
+          "package_name": "id.haidev.running_coach"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA_yCGkpn8EdBg5dojePew0yxsiZpV7xBE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
