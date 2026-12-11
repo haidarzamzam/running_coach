@@ -188,7 +188,7 @@ const workoutLibrary = <String, Workout>{
     paceText: _longPace,
     durationMin: 90,
     effort: 3,
-    detail: 'Long run untuk target 10K.',
+    detail: 'Long run untuk target 10K, atau awal HM.',
   ),
   'LONG-16K': Workout(
     id: 'LONG-16K',
