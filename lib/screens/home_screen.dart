@@ -678,6 +678,10 @@ class PromptBar extends StatelessWidget {
         ),
     ];
 
+    // With large text on a narrow screen the "Generate" label would squeeze
+    // the input to a few characters, so fall back to an icon button.
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final compact = MediaQuery.sizeOf(context).width / scale < 300;
     final field = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -698,18 +702,32 @@ class PromptBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: Gap.s),
-        FilledButton(
-          onPressed: canSend ? () => onSubmit() : null,
-          child: busy
-              ? SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: c.onAccent,
-                  ),
-                )
-              : const Text('Generate'),
-        ),
+        compact
+            ? IconButton.filled(
+                tooltip: 'Generate',
+                onPressed: canSend ? () => onSubmit() : null,
+                icon: busy
+                    ? SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.onAccent,
+                        ),
+                      )
+                    : const Icon(Icons.arrow_upward_rounded),
+              )
+            : FilledButton(
+                onPressed: canSend ? () => onSubmit() : null,
+                child: busy
+                    ? SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.onAccent,
+                        ),
+                      )
+                    : const Text('Generate'),
+              ),
       ],
     );
 
