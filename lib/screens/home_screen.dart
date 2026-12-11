@@ -13,6 +13,7 @@ import '../widgets/content_widgets.dart';
 import '../widgets/program_scope.dart';
 import '../widgets/workout_widgets.dart';
 import 'default_program.dart';
+import 'routes_view.dart';
 
 const quickPrompts = [
   'Program 10K, 3 kali seminggu',
@@ -65,6 +66,9 @@ class HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     widget.flags.addListener(_onFlagsChanged);
+    // Hide the bottom navigation while typing: on mobile web the keyboard
+    // shrinks the viewport, and the prompt should keep that space.
+    _inputFocus.addListener(() => setState(() {}));
     _rebuildAssistant();
   }
 
@@ -188,9 +192,7 @@ class HomeScreenState extends State<HomeScreen> {
   void _startWorkout(BuildContext context, WorkoutView view) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          'Mulai ${view.title} ${formatKm(view.distanceKm)} km',
-        ),
+        content: Text('Mulai ${view.title} ${formatKm(view.distanceKm)} km'),
       ),
     );
   }
@@ -207,52 +209,205 @@ class HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Width breakpoints from the design brief.
+  static const tabletMin = 600.0;
+  static const desktopMin = 1024.0;
+
+  int _tab = 0;
+
   @override
   Widget build(BuildContext context) {
-    final c = RunColors.of(context);
     return ProgramScope(
       controller: _program,
-      child: Scaffold(
-        appBar: AppBar(
-          titleSpacing: Gap.m,
-          title: SecretTapDetector(
-            onTriggered: openDemoPanel,
-            child: const Text('Asisten Latihan'),
-          ),
-          actions: [
-            ModeLabel(mode: widget.flags.securityMode),
-            const SizedBox(width: Gap.s),
-          ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(56),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(Gap.m, 0, Gap.m, Gap.s),
-                child: ActionChip(
-                  avatar: Icon(Icons.flag_rounded, size: 18, color: c.accent),
-                  label: Text(widget.profile.chipLabel),
-                  tooltip: 'Ganti target',
-                  onPressed: widget.onEditProfile,
+      child: LayoutBuilder(
+        builder: (context, box) =>
+            box.maxWidth >= desktopMin ? _desktop(context) : _mobile(context),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, {bool showGoal = true}) {
+    final c = RunColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Gap.s,
+          runSpacing: Gap.s,
+          children: [
+            SecretTapDetector(
+              onTriggered: openDemoPanel,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Asisten Latihan',
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
             ),
-          ),
+            ModeLabel(mode: widget.flags.securityMode),
+          ],
         ),
-        body: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, Gap.l),
-                children: [programArea(context)],
+        if (showGoal) ...[
+          const SizedBox(height: Gap.s),
+          ActionChip(
+            avatar: Icon(Icons.flag_rounded, size: 18, color: c.accent),
+            label: Text(widget.profile.chipLabel),
+            tooltip: 'Ganti target',
+            onPressed: widget.onEditProfile,
+          ),
+        ],
+      ],
+    );
+  }
+
+  PromptBar _promptBar({bool docked = true}) => PromptBar(
+    controller: _input,
+    focusNode: _inputFocus,
+    enabled: widget.flags.genuiEnabled,
+    busy: _phase == _Phase.composing,
+    onSubmit: _generate,
+    docked: docked,
+  );
+
+  /// Phone and tablet: one scrolling column, prompt docked at the bottom
+  /// (it rides up with the keyboard), bottom navigation for the two tabs.
+  Widget _mobile(BuildContext context) {
+    final c = RunColors.of(context);
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: _tab == 1
+            ? const RoutesView()
+            : Column(
+                children: [
+                  Material(
+                    color: c.bg,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Gap.m,
+                        Gap.m,
+                        Gap.m,
+                        Gap.s,
+                      ),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _header(context),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        Gap.m,
+                        Gap.s,
+                        Gap.m,
+                        Gap.l,
+                      ),
+                      children: [programArea(context, withCoachNote: true)],
+                    ),
+                  ),
+                  _promptBar(),
+                ],
               ),
+      ),
+      bottomNavigationBar: _inputFocus.hasFocus
+          ? null
+          : NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: (i) => setState(() => _tab = i),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.directions_run_rounded),
+                  label: 'Latihan',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.route_rounded),
+                  label: 'Rute',
+                ),
+              ],
             ),
-            PromptBar(
-              controller: _input,
-              focusNode: _inputFocus,
-              enabled: widget.flags.genuiEnabled,
-              busy: _phase == _Phase.composing,
-              onSubmit: _generate,
+    );
+  }
+
+  /// Desktop web: navigation rail, assistant panel (400 px) and program
+  /// panel, content capped at 1200 px and centred.
+  Widget _desktop(BuildContext context) {
+    final c = RunColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final coach = _coachText.trim();
+
+    final assistantPanel = SizedBox(
+      width: 400,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(Gap.l, Gap.l, Gap.l, Gap.l),
+        children: [
+          _header(context),
+          const SizedBox(height: Gap.l),
+          Text('Mau latihan apa minggu ini?', style: t.titleMedium),
+          const SizedBox(height: Gap.s),
+          _promptBar(docked: false),
+          if (coach.isNotEmpty && _failure == null) ...[
+            const SizedBox(height: Gap.l),
+            TipTextView(text: coach),
+          ],
+        ],
+      ),
+    );
+
+    final programPanel = ListView(
+      padding: const EdgeInsets.fromLTRB(Gap.l, Gap.l, Gap.l, Gap.xl),
+      children: [
+        Text('Program', style: t.headlineMedium),
+        const SizedBox(height: Gap.m),
+        programArea(context, withCoachNote: false),
+      ],
+    );
+
+    return Scaffold(
+      body: SafeArea(
+        child: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: _tab,
+              onDestinationSelected: (i) => setState(() => _tab = i),
+              labelType: NavigationRailLabelType.all,
+              leading: const Padding(
+                padding: EdgeInsets.only(bottom: Gap.m),
+                child: CoachAvatar(),
+              ),
+              destinations: const [
+                NavigationRailDestination(
+                  icon: Icon(Icons.directions_run_rounded),
+                  label: Text('Latihan'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.route_rounded),
+                  label: Text('Rute'),
+                ),
+              ],
+            ),
+            VerticalDivider(width: 1, color: c.outline),
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1200),
+                  child: _tab == 1
+                      ? const RoutesView()
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            assistantPanel,
+                            VerticalDivider(width: 1, color: c.outline),
+                            Expanded(child: programPanel),
+                          ],
+                        ),
+                ),
+              ),
             ),
           ],
         ),
@@ -261,7 +416,7 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   /// Program column: notices, coach note, then surface / skeleton / default.
-  Widget programArea(BuildContext context) {
+  Widget programArea(BuildContext context, {required bool withCoachNote}) {
     final t = Theme.of(context).textTheme;
     final c = RunColors.of(context);
     final children = <Widget>[];
@@ -293,7 +448,7 @@ class HomeScreenState extends State<HomeScreen> {
         )
         ..add(fallback());
     } else {
-      if (_coachText.trim().isNotEmpty) {
+      if (withCoachNote && _coachText.trim().isNotEmpty) {
         children.add(TipTextView(text: _coachText.trim()));
       }
       if (_phase == _Phase.composing) {
@@ -302,7 +457,10 @@ class HomeScreenState extends State<HomeScreen> {
             children: [
               SizedBox.square(
                 dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: c.accent),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: c.accent,
+                ),
               ),
               const SizedBox(width: Gap.s + 4),
               Expanded(
@@ -319,9 +477,7 @@ class HomeScreenState extends State<HomeScreen> {
         children.add(
           Surface(
             key: ValueKey(_assistant),
-            surfaceContext: _assistant!.controller.contextFor(
-              programSurfaceId,
-            ),
+            surfaceContext: _assistant!.controller.contextFor(programSurfaceId),
           ),
         );
       } else if (_phase == _Phase.composing) {
@@ -389,7 +545,9 @@ class ModeLabel extends StatelessWidget {
               color: color,
             ),
             const SizedBox(width: 6),
-            Text(mode.label, style: RunText.label(color: color)),
+            Flexible(
+              child: Text(mode.label, style: RunText.label(color: color)),
+            ),
           ],
         ),
       ),
@@ -423,9 +581,8 @@ class Notice extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: c.ink,
-              ),
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: c.ink),
             ),
           ),
         ],
@@ -443,7 +600,7 @@ class PromptBar extends StatelessWidget {
     required this.onSubmit,
     required this.enabled,
     required this.busy,
-    this.chipsInline = true,
+    this.docked = true,
   });
 
   final TextEditingController controller;
@@ -452,8 +609,9 @@ class PromptBar extends StatelessWidget {
   final bool enabled;
   final bool busy;
 
-  /// Horizontal chip row (phone/tablet) instead of a wrapped list.
-  final bool chipsInline;
+  /// Docked at the bottom of the screen with a horizontal chip row
+  /// (phone/tablet). Undocked shows wrapped chips inside the side panel.
+  final bool docked;
 
   @override
   Widget build(BuildContext context) {
@@ -466,6 +624,72 @@ class PromptBar extends StatelessWidget {
           onPressed: canSend ? () => onSubmit(p) : null,
         ),
     ];
+
+    final field = Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: TextField(
+            controller: controller,
+            focusNode: focusNode,
+            enabled: enabled,
+            minLines: 1,
+            maxLines: docked ? 3 : 5,
+            textInputAction: TextInputAction.send,
+            onSubmitted: canSend ? (_) => onSubmit() : null,
+            decoration: InputDecoration(
+              hintText: enabled
+                  ? 'Tulis kebutuhan latihanmu…'
+                  : 'Asisten sedang dimatikan',
+            ),
+          ),
+        ),
+        const SizedBox(width: Gap.s),
+        FilledButton(
+          onPressed: canSend ? () => onSubmit() : null,
+          child: busy
+              ? SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: c.onAccent,
+                  ),
+                )
+              : const Text('Generate'),
+        ),
+      ],
+    );
+
+    if (!docked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          field,
+          const SizedBox(height: Gap.m),
+          Text('Prompt cepat', style: RunText.label(color: c.muted)),
+          const SizedBox(height: Gap.s),
+          for (final p in quickPrompts) ...[
+            OutlinedButton(
+              onPressed: canSend ? () => onSubmit(p) : null,
+              style: OutlinedButton.styleFrom(
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Gap.m,
+                  vertical: Gap.s + 4,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                textStyle: Theme.of(context).textTheme.bodyMedium,
+              ),
+              child: Text(p),
+            ),
+            const SizedBox(height: Gap.s),
+          ],
+        ],
+      );
+    }
 
     return Material(
       color: c.bg,
@@ -480,56 +704,15 @@ class PromptBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (chipsInline)
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: Gap.m),
-                  child: Row(
-                    spacing: Gap.s,
-                    children: chips,
-                  ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Gap.m),
-                  child: Wrap(spacing: Gap.s, runSpacing: Gap.s, children: chips),
-                ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: Gap.m),
+                child: Row(spacing: Gap.s, children: chips),
+              ),
               const SizedBox(height: Gap.s + 4),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Gap.m),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: controller,
-                        focusNode: focusNode,
-                        enabled: enabled,
-                        minLines: 1,
-                        maxLines: 3,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: canSend ? (_) => onSubmit() : null,
-                        decoration: InputDecoration(
-                          hintText: enabled
-                              ? 'Tulis kebutuhan latihanmu…'
-                              : 'Asisten sedang dimatikan',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: Gap.s),
-                    FilledButton(
-                      onPressed: canSend ? () => onSubmit() : null,
-                      child: busy
-                          ? SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: c.onAccent,
-                              ),
-                            )
-                          : const Text('Generate'),
-                    ),
-                  ],
-                ),
+                child: field,
               ),
             ],
           ),
