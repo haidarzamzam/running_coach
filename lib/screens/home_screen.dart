@@ -460,8 +460,6 @@ class HomeScreenState extends State<HomeScreen> {
   );
 
   Widget _conversation(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final c = RunColors.of(context);
     final current = _currentPrompt;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -476,10 +474,9 @@ class HomeScreenState extends State<HomeScreen> {
           _UserBubble(key: _latestKey, text: current),
           _AssistantMessage(children: _latestReply(context)),
         ],
-        Text(
+        const _Disclaimer(
           'Program ini perkiraan. Makin lengkap data kamu (misalnya hasil tes '
           'VO2max atau time trial), makin akurat programnya.',
-          style: t.bodySmall?.copyWith(color: c.muted),
         ),
       ],
     );
@@ -1019,6 +1016,49 @@ class _ProgramFoldState extends State<ProgramFold> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Soft yellow note under the chat: visible, but quieter than a warning.
+class _Disclaimer extends StatelessWidget {
+  const _Disclaimer(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RunColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fill = dark
+        ? GdgColors.yellow.withValues(alpha: 0.10)
+        : GdgColors.pastelYellow.withValues(alpha: 0.55);
+    final border = GdgColors.yellow.withValues(alpha: dark ? 0.35 : 0.6);
+    final ink = dark ? c.ink : const Color(0xFF5C4A00);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Gap.m, vertical: 12),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(Radii.control - 4),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(Icons.info_outline_rounded, size: 18, color: ink),
+          ),
+          const SizedBox(width: Gap.s + 2),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: ink),
+            ),
+          ),
+        ],
       ),
     );
   }
