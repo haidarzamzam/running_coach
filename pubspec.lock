@@ -10,7 +10,7 @@ packages:
     source: hosted
     version: "1.4.0"
   a2ui_core:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: a2ui_core
       sha256: "81cd97d82d58719e68856e901b8e8cae45be201ed7b1f9a0c9ba79226dc87208"
