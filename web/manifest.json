@@ -1,11 +1,11 @@
 {
-    "name": "running_coach",
-    "short_name": "running_coach",
+    "name": "Asisten Latihan",
+    "short_name": "Asisten Latihan",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F1113",
+    "theme_color": "#0F1113",
+    "description": "Asisten Latihan: program lari yang disusun asisten.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
