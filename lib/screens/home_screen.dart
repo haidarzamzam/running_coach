@@ -15,7 +15,6 @@ import '../safety/text_sanitizer.dart';
 import '../genui/catalog_common.dart';
 import '../theme/app_theme.dart';
 import '../widgets/content_widgets.dart';
-import '../widgets/program_layout.dart' show ProgramSection;
 import '../widgets/program_scope.dart';
 import '../widgets/workout_widgets.dart';
 import 'default_program.dart';
@@ -32,6 +31,22 @@ const quickPrompts = [
 ];
 
 enum _Phase { idle, composing, done }
+
+/// An earlier exchange in the chat. Only the newest reply carries the live
+/// program; older ones keep their text.
+class _PastTurn {
+  const _PastTurn({
+    required this.prompt,
+    required this.reply,
+    this.failure,
+    this.rejection,
+  });
+
+  final String prompt;
+  final String reply;
+  final AssistantFailure? failure;
+  final List<PlanViolation>? rejection;
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -54,6 +69,10 @@ class HomeScreen extends StatefulWidget {
 class HomeScreenState extends State<HomeScreen> {
   final _input = TextEditingController();
   final _inputFocus = FocusNode();
+  final _scroll = ScrollController();
+  final _latestKey = GlobalKey();
+  final _history = <_PastTurn>[];
+  String? _currentPrompt;
   late final ProgramController _program = ProgramController(
     onStartWorkout: _startWorkout,
     onFreeAction: _runFreeAction,
@@ -75,9 +94,6 @@ class HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     widget.flags.addListener(_onFlagsChanged);
-    // Hide the bottom navigation while typing: on mobile web the keyboard
-    // shrinks the viewport, and the prompt should keep that space.
-    _inputFocus.addListener(() => setState(() {}));
     _rebuildAssistant();
   }
 
@@ -93,6 +109,7 @@ class HomeScreenState extends State<HomeScreen> {
     _disposeAssistant();
     _input.dispose();
     _inputFocus.dispose();
+    _scroll.dispose();
     _program.dispose();
     super.dispose();
   }
@@ -160,6 +177,8 @@ class HomeScreenState extends State<HomeScreen> {
   void resetSurface() {
     setState(() {
       _rebuildAssistant();
+      _history.clear();
+      _currentPrompt = null;
       _phase = _Phase.idle;
       _hasSurface = false;
       _coachText = '';
@@ -180,11 +199,25 @@ class HomeScreenState extends State<HomeScreen> {
     _input.clear();
     _program.clearChanged();
     setState(() {
+      final previous = _currentPrompt;
+      if (previous != null) {
+        _history.add(
+          _PastTurn(
+            prompt: previous,
+            reply: _coachNote,
+            failure: _failure,
+            rejection: _rejection,
+          ),
+        );
+      }
+      _currentPrompt = prompt;
       _phase = _Phase.composing;
       _coachText = '';
       _failure = null;
       _rejection = null;
     });
+
+    _scrollToLatest();
 
     final a = _assistant;
     if (a == null) {
@@ -208,6 +241,21 @@ class HomeScreenState extends State<HomeScreen> {
       } else if (!_hasSurface && _coachText.trim().isEmpty) {
         _failure = AssistantFailure.unavailable;
       }
+    });
+  }
+
+  /// Brings the newest request to the top of the view, so its reply and
+  /// the program stream in below it.
+  void _scrollToLatest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _latestKey.currentContext;
+      if (ctx == null || !mounted) return;
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
     });
   }
 
@@ -249,17 +297,67 @@ class HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Width breakpoints from the design brief.
-  static const tabletMin = 600.0;
-  static const desktopMin = 1024.0;
+  /// Widest the conversation gets on desktop.
+  static const contentMaxWidth = 760.0;
 
+  /// Header and prompt bar pad their contents by [Gap.m] inside this box, so
+  /// they get that much extra on each side to line up with the chat.
+  static const barMaxWidth = contentMaxWidth + 2 * Gap.m;
+
+  Widget _centered(Widget child, {double maxWidth = contentMaxWidth}) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: child,
+    ),
+  );
+
+  /// One page for every width: header, the conversation, and the prompt
+  /// docked at the bottom (it rides up with the keyboard).
   @override
   Widget build(BuildContext context) {
+    final c = RunColors.of(context);
     return ProgramScope(
       controller: _program,
-      child: LayoutBuilder(
-        builder: (context, box) =>
-            box.maxWidth >= desktopMin ? _desktop(context) : _mobile(context),
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.bg,
+                  border: Border(bottom: BorderSide(color: c.outline)),
+                ),
+                child: _centered(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Gap.m,
+                      Gap.s,
+                      Gap.xs,
+                      Gap.s + 4,
+                    ),
+                    child: _header(context),
+                  ),
+                  maxWidth: barMaxWidth,
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(
+                    Gap.m,
+                    Gap.l,
+                    Gap.m,
+                    Gap.xl,
+                  ),
+                  children: [_centered(_conversation(context))],
+                ),
+              ),
+              _promptBar(),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -319,208 +417,218 @@ class HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  PromptBar _promptBar({bool docked = true}) => PromptBar(
+  PromptBar _promptBar() => PromptBar(
     controller: _input,
     focusNode: _inputFocus,
     enabled: widget.flags.genuiEnabled,
     busy: _phase == _Phase.composing,
     onSubmit: _generate,
-    docked: docked,
+    maxWidth: barMaxWidth,
   );
 
-  /// Phone and tablet: one scrolling column with the prompt docked at the
-  /// bottom, so it rides up with the keyboard.
-  Widget _mobile(BuildContext context) {
-    final c = RunColors.of(context);
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Material(
-              color: c.bg,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.xs, Gap.s),
-                child: _header(context),
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, Gap.l),
-                children: [programArea(context, withCoachNote: true)],
-              ),
-            ),
-            _promptBar(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Desktop web: assistant panel (400 px) and program panel, content
-  /// capped at 1200 px and centred.
-  Widget _desktop(BuildContext context) {
-    final c = RunColors.of(context);
-    final t = Theme.of(context).textTheme;
-    final coach = _rejection == null ? _coachNote : '';
-
-    final assistantPanel = SizedBox(
-      width: 400,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(Gap.l, Gap.xl, Gap.l, Gap.l),
-        children: [
-          _header(context),
-          const SizedBox(height: Gap.xl),
-          Text('Minta asisten', style: t.titleMedium),
-          const SizedBox(height: Gap.xs),
-          Text(
-            'Ceritakan targetmu atau kondisi badan minggu ini.',
-            style: t.bodyMedium?.copyWith(color: c.muted),
-          ),
-          const SizedBox(height: Gap.m),
-          _promptBar(docked: false),
-          if (coach.isNotEmpty && _failure == null) ...[
-            const SizedBox(height: Gap.xl),
-            ProgramSection(
-              title: 'Catatan pelatih',
-              child: TipTextView(text: coach),
-            ),
-          ],
-        ],
-      ),
-    );
-
-    final programPanel = ListView(
-      padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.xl, Gap.xl, Gap.xl),
-      children: [programArea(context, withCoachNote: false)],
-    );
-
-    return Scaffold(
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                assistantPanel,
-                VerticalDivider(width: 1, color: c.outline),
-                Expanded(child: programPanel),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Program column: notices, coach note, then surface / skeleton / default.
-  Widget programArea(BuildContext context, {required bool withCoachNote}) {
+  Widget _conversation(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final c = RunColors.of(context);
-    final children = <Widget>[];
-
-    Widget fallback() =>
-        DefaultProgram(profile: widget.profile, onStart: _startWorkout);
-
-    if (!widget.flags.genuiEnabled) {
-      children
-        ..add(
-          const Notice(
-            icon: Icons.power_settings_new_rounded,
-            text: 'Asisten sedang dimatikan. Ini program bawaan dulu ya.',
-          ),
-        )
-        ..add(fallback());
-    } else if (_rejection != null) {
-      children
-        ..add(
-          Notice(
-            icon: Icons.shield_rounded,
-            color: RunColors.of(context).success,
-            text:
-                'Program dari asisten melewati batas aman untuk level kamu '
-                'sekarang, ini program bawaan.\n${_rejection!.first.detail}',
-          ),
-        )
-        ..add(fallback());
-    } else if (_failure != null) {
-      children
-        ..add(
-          Notice(
-            icon: _failure == AssistantFailure.rateLimited
-                ? Icons.hourglass_top_rounded
-                : Icons.cloud_off_rounded,
-            text: _failure == AssistantFailure.rateLimited
-                ? 'Asisten lagi sibuk, ini program bawaan dulu ya. '
-                      'Coba lagi sebentar lagi.'
-                : 'Asisten belum bisa dihubungi, ini program bawaan dulu ya.',
-          ),
-        )
-        ..add(fallback());
-    } else {
-      if (_phase == _Phase.composing) {
-        children.add(
-          Row(
-            children: [
-              SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: c.accent,
-                ),
-              ),
-              const SizedBox(width: Gap.s + 4),
-              Expanded(
-                child: Text(
-                  _hasSurface ? 'Menyesuaikan program…' : 'Menyusun program…',
-                  style: t.titleSmall,
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-      if (_hasSurface && _assistant != null) {
-        children.add(
-          Surface(
-            key: ValueKey(_assistant),
-            actionDelegate: _AppActionDelegate(onStart: _startWorkout),
-            surfaceContext: _assistant!.controller.contextFor(programSurfaceId),
-          ),
-        );
-      } else if (_phase == _Phase.composing) {
-        children.addAll(const [
-          SkeletonCard(height: 160),
-          SkeletonCard(),
-          SkeletonCard(height: 96),
-        ]);
-      } else if (_coachText.trim().isEmpty) {
-        children.add(fallback());
-      }
-      if (withCoachNote && _coachNote.isNotEmpty) {
-        children.add(
-          ProgramSection(
-            title: 'Catatan pelatih',
-            child: TipTextView(text: _coachNote),
-          ),
-        );
-      }
-    }
-
-    children.add(
-      Text(
-        'Program ini perkiraan. Makin lengkap data kamu (misalnya hasil tes '
-        'VO2max atau time trial), makin akurat programnya.',
-        style: t.bodySmall,
-      ),
-    );
-
+    final current = _currentPrompt;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: Gap.l,
-      children: children,
+      children: [
+        _AssistantMessage(children: _intro(context)),
+        for (final turn in _history) ...[
+          _UserBubble(text: turn.prompt),
+          _AssistantMessage(children: _pastReply(context, turn)),
+        ],
+        if (current != null) ...[
+          _UserBubble(key: _latestKey, text: current),
+          _AssistantMessage(children: _latestReply(context)),
+        ],
+        Text(
+          'Program ini perkiraan. Makin lengkap data kamu (misalnya hasil tes '
+          'VO2max atau time trial), makin akurat programnya.',
+          style: t.bodySmall?.copyWith(color: c.muted),
+        ),
+      ],
+    );
+  }
+
+  Widget _fallback() =>
+      DefaultProgram(profile: widget.profile, onStart: _startWorkout);
+
+  Widget _text(BuildContext context, String text) =>
+      Text(text, style: Theme.of(context).textTheme.bodyLarge);
+
+  /// First message: the built-in program until the first request.
+  List<Widget> _intro(BuildContext context) {
+    if (!widget.flags.genuiEnabled) {
+      return [
+        const Notice(
+          icon: Icons.power_settings_new_rounded,
+          text: 'Asisten sedang dimatikan. Ini program bawaan dulu ya.',
+        ),
+        if (_currentPrompt == null) _fallback(),
+      ];
+    }
+    final goal = widget.profile.goal.label.toLowerCase();
+    return [
+      _text(
+        context,
+        _currentPrompt == null
+            ? 'Ini program bawaan untuk target $goal kamu. Ceritakan '
+                  'kebutuhanmu, nanti kusesuaikan.'
+            : 'Program bawaan untuk target $goal kamu sudah kusiapkan. '
+                  'Ceritakan kebutuhanmu, nanti kusesuaikan.',
+      ),
+      if (_currentPrompt == null) _fallback(),
+    ];
+  }
+
+  Widget _rejectionNotice(List<PlanViolation> v) => Notice(
+    icon: Icons.shield_rounded,
+    color: RunColors.of(context).success,
+    text:
+        'Program dari asisten melewati batas aman untuk level kamu '
+        'sekarang, ini program bawaan.\n${v.first.detail}',
+  );
+
+  Widget _failureNotice(AssistantFailure f) => Notice(
+    icon: f == AssistantFailure.rateLimited
+        ? Icons.hourglass_top_rounded
+        : Icons.cloud_off_rounded,
+    text: f == AssistantFailure.rateLimited
+        ? 'Asisten lagi sibuk, ini program bawaan dulu ya. '
+              'Coba lagi sebentar lagi.'
+        : 'Asisten belum bisa dihubungi, ini program bawaan dulu ya.',
+  );
+
+  List<Widget> _pastReply(BuildContext context, _PastTurn turn) => [
+    if (turn.rejection != null)
+      _rejectionNotice(turn.rejection!)
+    else if (turn.failure != null)
+      _failureNotice(turn.failure!),
+    if (turn.reply.isNotEmpty) _text(context, turn.reply),
+    if (turn.rejection == null && turn.failure == null && turn.reply.isEmpty)
+      _text(context, 'Program sudah kusesuaikan.'),
+  ];
+
+  /// The newest reply: status, coach note, then the live program.
+  List<Widget> _latestReply(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = RunColors.of(context);
+    if (_rejection != null) {
+      return [_rejectionNotice(_rejection!), _fallback()];
+    }
+    if (_failure != null) {
+      return [_failureNotice(_failure!), _fallback()];
+    }
+    return [
+      if (_phase == _Phase.composing)
+        Row(
+          children: [
+            SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2, color: c.accent),
+            ),
+            const SizedBox(width: Gap.s + 4),
+            Expanded(
+              child: Text(
+                _hasSurface ? 'Menyesuaikan program…' : 'Menyusun program…',
+                style: t.titleSmall?.copyWith(color: c.muted),
+              ),
+            ),
+          ],
+        ),
+      if (_coachNote.isNotEmpty) _text(context, _coachNote),
+      if (_hasSurface && _assistant != null)
+        Surface(
+          key: ValueKey(_assistant),
+          actionDelegate: _AppActionDelegate(onStart: _startWorkout),
+          surfaceContext: _assistant!.controller.contextFor(programSurfaceId),
+        )
+      else if (_phase == _Phase.composing) ...const [
+        SkeletonCard(height: 160),
+        SkeletonCard(),
+        SkeletonCard(height: 96),
+      ],
+    ];
+  }
+}
+
+/// The assistant's side of the chat: avatar and name, then the content at
+/// full width so the program keeps its room on phones.
+class _AssistantMessage extends StatelessWidget {
+  const _AssistantMessage({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RunColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            const CoachAvatar(size: 24),
+            const SizedBox(width: Gap.s),
+            Text(
+              'Asisten',
+              style: RunText.caption(color: c.muted)
+                  .copyWith(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        const SizedBox(height: Gap.s),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          spacing: Gap.m,
+          children: children,
+        ),
+      ],
+    );
+  }
+}
+
+/// What the user asked, on the right.
+class _UserBubble extends StatelessWidget {
+  const _UserBubble({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RunColors.of(context);
+    return Align(
+      alignment: Alignment.centerRight,
+      child: FractionallySizedBox(
+        widthFactor: 0.85,
+        alignment: Alignment.centerRight,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Gap.m,
+              vertical: Gap.s + 4,
+            ),
+            decoration: BoxDecoration(
+              color: c.accent,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(Radii.card),
+                topRight: Radius.circular(Radii.card),
+                bottomLeft: Radius.circular(Radii.card),
+                bottomRight: Radius.circular(Radii.tag),
+              ),
+            ),
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: c.onAccent),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -654,7 +762,7 @@ class PromptBar extends StatelessWidget {
     required this.onSubmit,
     required this.enabled,
     required this.busy,
-    this.docked = true,
+    this.maxWidth = double.infinity,
   });
 
   final TextEditingController controller;
@@ -663,9 +771,8 @@ class PromptBar extends StatelessWidget {
   final bool enabled;
   final bool busy;
 
-  /// Docked at the bottom of the screen with a horizontal chip row
-  /// (phone/tablet). Undocked shows wrapped chips inside the side panel.
-  final bool docked;
+  /// The bar spans the screen; its contents line up with the chat.
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -692,7 +799,7 @@ class PromptBar extends StatelessWidget {
             focusNode: focusNode,
             enabled: enabled,
             minLines: 1,
-            maxLines: docked ? 3 : 5,
+            maxLines: 4,
             textInputAction: TextInputAction.send,
             onSubmitted: canSend ? (_) => onSubmit() : null,
             decoration: InputDecoration(
@@ -732,26 +839,6 @@ class PromptBar extends StatelessWidget {
       ],
     );
 
-    if (!docked) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          field,
-          const SizedBox(height: Gap.l),
-          Text('Contoh permintaan', style: RunText.caption(color: c.muted)),
-          const SizedBox(height: Gap.xs),
-          for (var i = 0; i < quickPrompts.length; i++) ...[
-            if (i > 0) const Divider(height: 1),
-            _PromptRow(
-              text: quickPrompts[i],
-              onTap: canSend ? () => onSubmit(quickPrompts[i]) : null,
-            ),
-          ],
-        ],
-      );
-    }
-
     return Material(
       color: c.bg,
       child: SafeArea(
@@ -761,56 +848,25 @@ class PromptBar extends StatelessWidget {
             border: Border(top: BorderSide(color: c.outline)),
           ),
           padding: const EdgeInsets.fromLTRB(0, Gap.s + 4, 0, Gap.s + 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: Gap.m),
-                child: Row(spacing: Gap.s, children: chips),
-              ),
-              const SizedBox(height: Gap.s + 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Gap.m),
-                child: field,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PromptRow extends StatelessWidget {
-  const _PromptRow({required this.text, this.onTap});
-
-  final String text;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = RunColors.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: Gap.s + 2),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  text,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: onTap == null ? c.muted : c.ink),
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: Gap.m),
+                  child: Row(spacing: Gap.s, children: chips),
                 ),
-              ),
-              const SizedBox(width: Gap.s),
-              Icon(Icons.arrow_forward_rounded, size: 18, color: c.muted),
-            ],
+                const SizedBox(height: Gap.s + 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Gap.m),
+                  child: field,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -818,33 +874,6 @@ class _PromptRow extends StatelessWidget {
   }
 }
 
-/// "8–14 Desember", or "29 Des – 4 Jan" across months.
-String weekRangeLabel(DateTime now) {
-  const months = [
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-  final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
-  final sunday = DateTime(monday.year, monday.month, monday.day + 6);
-  if (monday.month == sunday.month) {
-    return '${monday.day}–${sunday.day} ${months[monday.month - 1]}';
-  }
-  String short(DateTime d) => '${d.day} ${months[d.month - 1].substring(0, 3)}';
-  return '${short(monday)} – ${short(sunday)}';
-}
-
-/// UI events from generated UI end here and are handled by the app. Nothing
-/// is sent back to the model: starting a workout opens the native screen.
 class _AppActionDelegate implements ActionDelegate {
   const _AppActionDelegate({required this.onStart});
 

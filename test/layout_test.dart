@@ -75,6 +75,7 @@ void main() {
               .byIcon(Icons.expand_more_rounded, skipOffstage: false)
               .first;
           await tester.ensureVisible(row);
+          await tester.pumpAndSettle();
           await tester.tap(row);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
