@@ -13,6 +13,7 @@ import '../genui/catalog_common.dart';
 import '../theme/app_theme.dart';
 import '../widgets/content_widgets.dart';
 import '../widgets/program_scope.dart';
+import '../widgets/program_snapshot.dart';
 import 'default_program.dart';
 
 const quickPrompts = [
@@ -25,20 +26,25 @@ const quickPrompts = [
 
 enum _Phase { idle, composing, done }
 
-/// An earlier exchange in the chat. Only the newest reply carries the live
-/// program; older ones keep their text.
+/// An earlier exchange in the chat. The newest reply carries the live
+/// program; older ones keep their text and a folded copy of the program
+/// version they produced.
 class _PastTurn {
   const _PastTurn({
     required this.prompt,
     required this.reply,
     this.failure,
     this.rejection,
+    this.program,
+    this.version,
   });
 
   final String prompt;
   final String reply;
   final AssistantFailure? failure;
   final List<PlanViolation>? rejection;
+  final ProgramSnapshot? program;
+  final int? version;
 }
 
 class HomeScreen extends StatefulWidget {
@@ -78,6 +84,13 @@ class HomeScreenState extends State<HomeScreen> {
 
   _Phase _phase = _Phase.idle;
   bool _hasSurface = false;
+
+  /// The model sent program components during the current turn.
+  bool _turnHasProgram = false;
+
+  /// Version number of the program shown in the newest reply.
+  int? _liveVersion;
+  int _versionCount = 0;
   String _coachText = '';
   List<PlanViolation>? _rejection;
   AssistantFailure? _failure;
@@ -145,9 +158,17 @@ class HomeScreenState extends State<HomeScreen> {
       setState(() => _coachText += t);
     });
     _surfaceSub = a.controller.surfaceUpdates.listen((_) {
-      if (mounted && !_hasSurface && a.transport.hasSurface) {
-        setState(() => _hasSurface = true);
-      }
+      if (!mounted || !a.transport.hasSurface) return;
+      if (_hasSurface && _turnHasProgram) return;
+      setState(() {
+        _hasSurface = true;
+        if (_phase == _Phase.composing &&
+            !_turnHasProgram &&
+            a.transport.receivedThisTurn) {
+          _turnHasProgram = true;
+          _liveVersion = ++_versionCount;
+        }
+      });
     });
   }
 
@@ -173,6 +194,9 @@ class HomeScreenState extends State<HomeScreen> {
       _currentPrompt = null;
       _phase = _Phase.idle;
       _hasSurface = false;
+      _turnHasProgram = false;
+      _liveVersion = null;
+      _versionCount = 0;
       _coachText = '';
       _failure = null;
       _rejection = null;
@@ -189,20 +213,34 @@ class HomeScreenState extends State<HomeScreen> {
     if (prompt.isEmpty || _phase == _Phase.composing) return;
     if (!widget.flags.genuiEnabled) return;
     _input.clear();
-    _program.clearChanged();
     setState(() {
       final previous = _currentPrompt;
       if (previous != null) {
+        // Freeze the version this turn produced before the next one
+        // starts changing the live surface.
+        final a = _assistant;
+        final keep = _turnHasProgram && _rejection == null && a != null;
         _history.add(
           _PastTurn(
             prompt: previous,
             reply: _coachNote,
             failure: _failure,
             rejection: _rejection,
+            program: keep
+                ? ProgramSnapshot(
+                    catalog: a.catalog,
+                    components: a.transport.snapshotComponents(),
+                    changed: _program.changedIds,
+                  )
+                : null,
+            version: keep ? _liveVersion : null,
           ),
         );
       }
+      _program.clearChanged();
       _currentPrompt = prompt;
+      _turnHasProgram = false;
+      _liveVersion = null;
       _phase = _Phase.composing;
       _coachText = '';
       _failure = null;
@@ -467,13 +505,17 @@ class HomeScreenState extends State<HomeScreen> {
     return [
       _text(
         context,
-        _currentPrompt == null
-            ? 'Ini program bawaan untuk target $goal kamu. Ceritakan '
-                  'kebutuhanmu, nanti kusesuaikan.'
-            : 'Program bawaan untuk target $goal kamu sudah kusiapkan. '
-                  'Ceritakan kebutuhanmu, nanti kusesuaikan.',
+        'Ini program bawaan untuk target $goal kamu. Ceritakan '
+        'kebutuhanmu, nanti kusesuaikan.',
       ),
-      if (_currentPrompt == null) _fallback(),
+      if (_currentPrompt == null)
+        _fallback()
+      else
+        ProgramFold(
+          title: 'Program bawaan',
+          subtitle: widget.profile.chipLabel,
+          builder: (_) => _fallback(),
+        ),
     ];
   }
 
@@ -503,6 +545,15 @@ class HomeScreenState extends State<HomeScreen> {
     if (turn.reply.isNotEmpty) _text(context, turn.reply),
     if (turn.rejection == null && turn.failure == null && turn.reply.isEmpty)
       _text(context, 'Program sudah kusesuaikan.'),
+    if (turn.program case final p?)
+      ProgramFold(
+        title: 'Program v${turn.version}',
+        subtitle: p.summary,
+        builder: (_) => ProgramSnapshotView(
+          snapshot: p,
+          onFreeAction: _program.onFreeAction,
+        ),
+      ),
   ];
 
   /// The newest reply: status, coach note, then the live program.
@@ -533,18 +584,30 @@ class HomeScreenState extends State<HomeScreen> {
           ],
         ),
       if (_coachNote.isNotEmpty) _text(context, _coachNote),
-      if (_hasSurface && _assistant != null)
+      // The previous version is folded away above; this reply shows only
+      // what the model sends now, so wait for it instead of showing the
+      // old program again.
+      if (_turnHasProgram && _assistant != null) ...[
+        Text(
+          'Program v$_liveVersion · terbaru',
+          style: RunText.caption(color: c.muted),
+        ),
         Surface(
           key: ValueKey(_assistant),
           surfaceContext: _assistant!.controller.contextFor(programSurfaceId),
-        )
-      else if (_phase == _Phase.composing) ...const [
+        ),
+      ] else if (_phase == _Phase.composing) ...const [
         SkeletonCard(height: 160),
         SkeletonCard(),
         SkeletonCard(height: 96),
-      ]
-      // The model answered in text only (for example a refusal): keep a
-      // program on screen instead of an empty reply.
+      ] else if (_hasSurface)
+        // Text-only answer to a follow-up: the program did not change.
+        Text(
+          'Program tidak berubah. Versi terakhir ada di balasan sebelumnya.',
+          style: RunText.caption(color: c.muted),
+        )
+      // Text-only answer before any program (for example a refusal): keep
+      // a program on screen instead of an empty reply.
       else
         _fallback(),
     ];
@@ -865,6 +928,96 @@ class PromptBar extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A program version folded into one line of the chat. Tap to see it again.
+class ProgramFold extends StatefulWidget {
+  const ProgramFold({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.builder,
+  });
+
+  final String title;
+  final String subtitle;
+  final WidgetBuilder builder;
+
+  @override
+  State<ProgramFold> createState() => _ProgramFoldState();
+}
+
+class _ProgramFoldState extends State<ProgramFold> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RunColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final header = Material(
+      color: c.surface,
+      shape: StadiumBorder(
+        side: BorderSide(color: c.stroke, width: strokeWidth),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => setState(() => _open = !_open),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.s, Gap.s),
+            child: Row(
+              children: [
+                Icon(Icons.history_rounded, size: 20, color: c.muted),
+                const SizedBox(width: Gap.s + 4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(widget.title, style: t.titleSmall),
+                      Text(
+                        widget.subtitle,
+                        style: RunText.caption(color: c.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: Gap.s),
+                Text(
+                  _open ? 'Tutup' : 'Lihat',
+                  style: t.labelLarge?.copyWith(color: c.ink),
+                ),
+                Icon(
+                  _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                  color: c.ink,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return Semantics(
+      expanded: _open,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            header,
+            if (_open) ...[
+              const SizedBox(height: Gap.m),
+              widget.builder(context),
+            ],
+          ],
         ),
       ),
     );

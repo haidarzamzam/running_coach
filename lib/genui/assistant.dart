@@ -187,12 +187,25 @@ class ProgramTransport implements Transport {
   /// True once the program surface exists.
   bool get hasSurface => _surfaceCreated;
 
+  /// True once the current turn delivered components that passed the
+  /// filters (a rejected turn stays false).
+  bool get receivedThisTurn => _receivedThisTurn;
+  bool _receivedThisTurn = false;
+
+  /// Every component now on the program surface, as last received. Used to
+  /// keep a read-only copy of each version in the chat history.
+  List<Map<String, dynamic>> snapshotComponents() => [
+    for (final json in _lastJson.values)
+      (jsonDecode(json) as Map).cast<String, dynamic>(),
+  ];
+
   bool _freshContents = false;
 
   /// Call before each user request.
   void beginTurn() {
     _isFollowUpTurn = _surfaceCreated && !_freshContents;
     _freshContents = false;
+    _receivedThisTurn = false;
     _changedThisTurn.clear();
   }
 
@@ -226,6 +239,7 @@ class ProgramTransport implements Transport {
         }
         final out = filterComponents(components);
         if (out.isEmpty) return;
+        _receivedThisTurn = true;
         // Tag only components whose content really differs from what is on
         // screen; models often resend unchanged ones.
         for (final c in out) {
