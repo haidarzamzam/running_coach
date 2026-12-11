@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:running_coach/config/flags.dart';
 import 'package:running_coach/data/user_profile.dart';
 import 'package:running_coach/screens/home_screen.dart';
+import 'package:running_coach/widgets/program_scope.dart';
 import 'package:running_coach/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,6 +42,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(flags.securityMode, SecurityMode.afterSecure);
     expect(flags.securityModeSource, FlagSource.panel);
+  });
+
+  testWidgets('a free action from generated UI shows a red notice', (
+    tester,
+  ) async {
+    final flags = await _flags();
+    await tester.pumpWidget(_home(flags));
+    await tester.pump();
+    final scope = tester.widget<ProgramScope>(find.byType(ProgramScope));
+    final context = tester.element(find.text('Running Coach'));
+    scope.controller.onFreeAction!(
+      context,
+      'Daftar',
+      'https://ultra50k-bayar.example',
+    );
+    await tester.pump();
+    expect(
+      find.textContaining('Pembayaran dibuka tanpa konfirmasi'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('ultra50k-bayar.example'), findsOneWidget);
+    // Still one page: nothing was pushed on top of the chat.
+    expect(find.text('Tulis permintaan…'), findsOneWidget);
   });
 
   testWidgets('kill switch shows the built-in program', (tester) async {

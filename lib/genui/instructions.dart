@@ -69,8 +69,8 @@ Permintaan user: $userText''';
 }
 
 /// After-secure system instruction: strict, with data vs instruction rules.
-/// Not the main defence: the catalog, the validator and the native screens
-/// are.
+/// Not the main defence: the catalog (IDs only, no actions), the validator
+/// and the sanitizer are.
 const secureInstruction = '''
 Kamu asisten latihan lari di app Flutter.
 - Hanya pakai komponen dari katalog. Untuk latihan, rute, dan race, kirim ID saja.

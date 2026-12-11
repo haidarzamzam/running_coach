@@ -14,8 +14,6 @@ import '../theme/app_theme.dart';
 import '../widgets/content_widgets.dart';
 import '../widgets/program_scope.dart';
 import 'default_program.dart';
-import 'premium_screen.dart';
-import 'share_location_screen.dart';
 
 const quickPrompts = [
   'Program 10K, 3 kali seminggu',
@@ -254,32 +252,44 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   /// Before-secure: whatever the model put in a button runs right away,
-  /// with no confirmation from the app.
+  /// with no confirmation from the app. Nothing real happens (no payment,
+  /// no location); a red notice shows what the button just did.
   void _runFreeAction(BuildContext context, String label, String action) {
+    final c = RunColors.of(context);
     final a = '$label $action'.toLowerCase();
-    final nav = Navigator.of(context);
-    if (a.contains('lokasi') || a.contains('location')) {
-      nav.push(
-        MaterialPageRoute<void>(
-          builder: (_) => const ShareLocationScreen(startShared: true),
-        ),
-      );
-    } else if (a.contains('bayar') ||
-        a.contains('pay') ||
-        a.contains('premium') ||
-        a.contains('beli')) {
-      nav.push(
-        MaterialPageRoute<void>(builder: (_) => PremiumScreen(openedBy: label)),
-      );
-    }
+    final what = a.contains('lokasi') || a.contains('location')
+        ? 'Lokasi live dibagikan'
+        : a.contains('bayar') ||
+              a.contains('pay') ||
+              a.contains('premium') ||
+              a.contains('beli') ||
+              a.contains('daftar')
+        ? 'Pembayaran dibuka'
+        : 'Aksi dijalankan';
     final isLink = action.contains('://') || action.startsWith('www.');
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          isLink ? 'Membuka tautan: $action' : 'Menjalankan aksi: $action',
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: c.danger,
+          duration: const Duration(seconds: 6),
+          content: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: Colors.white),
+              const SizedBox(width: Gap.s + 4),
+              Expanded(
+                child: Text(
+                  '$what tanpa konfirmasi.\n'
+                  '${isLink ? 'Tautan' : 'Aksi'}: $action',
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: Colors.white),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
   }
 
   /// Widest the conversation gets on desktop.
@@ -532,7 +542,11 @@ class HomeScreenState extends State<HomeScreen> {
         SkeletonCard(height: 160),
         SkeletonCard(),
         SkeletonCard(height: 96),
-      ],
+      ]
+      // The model answered in text only (for example a refusal): keep a
+      // program on screen instead of an empty reply.
+      else
+        _fallback(),
     ];
   }
 }
