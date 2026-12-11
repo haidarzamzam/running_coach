@@ -1,35 +1,25 @@
 {
   // Run and Debug (Cmd+Shift+D) or F5 runs the selected configuration.
+  // Before/after secure is switched in the app (Demo Panel: tap the title
+  // 5 times) or by Remote Config "secure_mode", not here.
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Chrome · Sebelum Secure",
+      "name": "Chrome",
       "type": "dart",
       "request": "launch",
       "program": "lib/main.dart",
-      "deviceId": "chrome",
-      "args": ["--dart-define=MODE=before"]
+      "deviceId": "chrome"
     },
     {
-      "name": "Chrome · Sesudah Secure",
-      "type": "dart",
-      "request": "launch",
-      "program": "lib/main.dart",
-      "deviceId": "chrome",
-      "args": ["--dart-define=MODE=after"]
-    },
-    {
-      // Needs dart_defines.json in the project root (ignored by git), e.g.
+      // Needs dart_defines.json in the project root (ignored by git):
       // {"APP_CHECK_DEBUG_TOKEN": "<token registered in Firebase Console>"}
-      "name": "Chrome · Sesudah Secure + App Check token",
+      "name": "Chrome + App Check token",
       "type": "dart",
       "request": "launch",
       "program": "lib/main.dart",
       "deviceId": "chrome",
-      "args": [
-        "--dart-define=MODE=after",
-        "--dart-define-from-file=dart_defines.json"
-      ]
+      "args": ["--dart-define-from-file=dart_defines.json"]
     },
     {
       "name": "Chrome · teks 200%",
@@ -40,7 +30,7 @@
       "args": ["--dart-define=TEXT_SCALE=2"]
     },
     {
-      "name": "Perangkat terpilih (Android/macOS)",
+      "name": "Android / perangkat terpilih",
       "type": "dart",
       "request": "launch",
       "program": "lib/main.dart"
