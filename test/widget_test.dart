@@ -16,7 +16,7 @@ void main() {
     );
     await tester.pump();
     // No onboarding: the plan shows right away with the demo defaults.
-    expect(find.text('Asisten Latihan'), findsOneWidget);
+    expect(find.text('Running Coach'), findsOneWidget);
     expect(find.text('HM · 16 minggu'), findsOneWidget);
 
     await tester.tap(find.text('HM · 16 minggu'));

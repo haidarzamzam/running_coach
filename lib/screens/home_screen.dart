@@ -379,7 +379,7 @@ class HomeScreenState extends State<HomeScreen> {
                   child: Semantics(
                     header: true,
                     child: Text(
-                      'Asisten Latihan',
+                      'Running Coach',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),

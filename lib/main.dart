@@ -84,7 +84,7 @@ class _RunningCoachAppState extends State<RunningCoachApp> {
 
   Widget _app(UserProfile profile) {
     return MaterialApp(
-      title: 'Asisten Latihan',
+      title: 'Running Coach',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),

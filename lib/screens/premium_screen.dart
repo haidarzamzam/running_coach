@@ -37,7 +37,7 @@ class PremiumScreen extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: Gap.l),
-                Text('Asisten Latihan Premium', style: t.headlineMedium),
+                Text('Running Coach Premium', style: t.headlineMedium),
                 const SizedBox(height: Gap.m),
                 for (final (icon, text) in features)
                   Padding(

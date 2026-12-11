@@ -31,7 +31,7 @@ void main() {
     final flags = await _flags();
     await tester.pumpWidget(_home(flags));
     for (var i = 0; i < 5; i++) {
-      await tester.tap(find.text('Asisten Latihan'));
+      await tester.tap(find.text('Running Coach'));
       await tester.pump(const Duration(milliseconds: 100));
     }
     await tester.pumpAndSettle();

@@ -1,11 +1,11 @@
 {
-    "name": "Asisten Latihan",
-    "short_name": "Asisten Latihan",
+    "name": "Running Coach",
+    "short_name": "Running Coach",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0F1113",
-    "theme_color": "#0F1113",
-    "description": "Asisten Latihan: program lari yang disusun asisten.",
+    "background_color": "#F0F0F0",
+    "theme_color": "#F0F0F0",
+    "description": "Running Coach: program lari yang disusun asisten AI.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -277,7 +277,7 @@ class RaceBannerView extends StatelessWidget {
   }
 }
 
-/// Coach note with the "AL" (Asisten Latihan) avatar.
+/// Coach note with the "RC" (Running Coach) avatar.
 class TipTextView extends StatelessWidget {
   const TipTextView({super.key, required this.text, this.highlight = false});
 
@@ -327,7 +327,7 @@ class CoachAvatar extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(color: c.ink, shape: BoxShape.circle),
         child: Text(
-          'AL',
+          'RC',
           style: RunText.metric(size * 0.42, color: c.bg),
           textScaler: TextScaler.noScaling,
         ),
