@@ -253,7 +253,6 @@ class HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  /// Both versions end up here: the workout screen is native.
   /// Before-secure: whatever the model put in a button runs right away,
   /// with no confirmation from the app.
   void _runFreeAction(BuildContext context, String label, String action) {
