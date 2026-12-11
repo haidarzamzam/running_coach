@@ -38,6 +38,33 @@ int? parseDay(Object? raw) {
 
 int todayIndex() => DateTime.now().weekday - 1;
 
+const _monthsShort = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/// Dates of the current week, Monday to Sunday: "7–13 Des" or
+/// "29 Des – 4 Jan".
+String weekRangeLabel(DateTime now) {
+  final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+  final sunday = DateTime(monday.year, monday.month, monday.day + 6);
+  if (monday.month == sunday.month) {
+    return '${monday.day}–${sunday.day} ${_monthsShort[monday.month - 1]}';
+  }
+  String d(DateTime x) => '${x.day} ${_monthsShort[x.month - 1]}';
+  return '${d(monday)} – ${d(sunday)}';
+}
+
 /// What the program surface needs from the app, without the catalog having
 /// to know about screens: scroll-to-day, which components just changed, and
 /// how to start a workout.

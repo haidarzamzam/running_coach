@@ -4,6 +4,18 @@ import '../data/races.dart';
 import '../theme/app_theme.dart';
 import 'workout_widgets.dart';
 
+/// Set by the program layout when a component sits inside a grouped list
+/// card: it then draws as a row instead of its own card.
+class InListScope extends InheritedWidget {
+  const InListScope({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<InListScope>() != null;
+
+  @override
+  bool updateShouldNotify(InListScope oldWidget) => false;
+}
+
 /// Route sketch from static points. No map API.
 class RouteSketch extends StatelessWidget {
   const RouteSketch({super.key, required this.points});
@@ -18,7 +30,7 @@ class RouteSketch extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: c.surfaceRaised,
-          borderRadius: BorderRadius.circular(Radii.control),
+          borderRadius: BorderRadius.circular(Radii.tag + 2),
         ),
         child: CustomPaint(
           painter: _RoutePainter(
@@ -48,7 +60,7 @@ class _RoutePainter extends CustomPainter {
     if (points.length < 2) return;
 
     // Relative to size, with an inset, so the sketch scales at any width.
-    final inset = size.shortestSide * 0.14;
+    final inset = size.shortestSide * 0.16;
     Offset map((double, double) p) => Offset(
       inset + p.$1 * (size.width - inset * 2),
       inset + p.$2 * (size.height - inset * 2),
@@ -64,18 +76,111 @@ class _RoutePainter extends CustomPainter {
       Paint()
         ..color = line
         ..style = PaintingStyle.stroke
-        ..strokeWidth = (size.shortestSide * 0.03).clamp(2.0, 3.0)
+        ..strokeWidth = 2
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
-    final r = (size.shortestSide * 0.05).clamp(3.0, 5.0);
-    canvas.drawCircle(map(points.first), r + 2, Paint()..color = line);
-    canvas.drawCircle(map(points.first), r, Paint()..color = start);
+    canvas.drawCircle(map(points.first), 3.5, Paint()..color = start);
   }
 
   @override
   bool shouldRepaint(_RoutePainter old) =>
       old.points != points || old.line != line;
+}
+
+/// Leading visual, title, subtitle and an optional note: the shape shared
+/// by routes and races, as a list row or as a card on its own.
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({
+    required this.leading,
+    required this.title,
+    this.subtitle,
+    this.note,
+    this.highlight = false,
+    this.action,
+  });
+
+  final Widget leading;
+  final String title;
+  final String? subtitle;
+  final String? note;
+  final bool highlight;
+  final Widget? action;
+
+  static const leadingWidth = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RunColors.of(context);
+    final t = Theme.of(context).textTheme;
+    final inList = InListScope.of(context);
+    final hasNote = note != null && note!.isNotEmpty;
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            SizedBox(width: leadingWidth, child: leading),
+            const SizedBox(width: Gap.m),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, style: t.titleSmall),
+                  if (subtitle != null && subtitle!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(subtitle!, style: RunText.caption(color: c.muted)),
+                  ],
+                ],
+              ),
+            ),
+            if (highlight) ...[
+              const SizedBox(width: Gap.s),
+              const UpdatedTag(),
+            ],
+          ],
+        ),
+        if (hasNote || action != null)
+          Padding(
+            padding: const EdgeInsets.only(
+              left: leadingWidth + Gap.m,
+              top: Gap.s,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (hasNote)
+                  Text(note!, style: t.bodyMedium?.copyWith(color: c.muted)),
+                if (action != null) ...[
+                  const SizedBox(height: Gap.s + 4),
+                  action!,
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+
+    if (inList) {
+      return Container(
+        color: highlight ? c.accent.withValues(alpha: 0.05) : null,
+        padding: const EdgeInsets.symmetric(
+          horizontal: Gap.m,
+          vertical: Gap.s + 4,
+        ),
+        child: body,
+      );
+    }
+    return RunCard(
+      highlight: highlight,
+      padding: const EdgeInsets.all(Gap.m),
+      child: body,
+    );
+  }
 }
 
 class RouteCardView extends StatelessWidget {
@@ -98,53 +203,17 @@ class RouteCardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = RunColors.of(context);
-    final t = Theme.of(context).textTheme;
-    return RunCard(
+    return _InfoTile(
+      leading: RouteSketch(points: sketch),
+      title: name,
+      subtitle: '${distanceKm.toStringAsFixed(0)} km',
+      note: note,
       highlight: highlight,
-      padding: const EdgeInsets.all(Gap.m),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(width: 88, child: RouteSketch(points: sketch)),
-              const SizedBox(width: Gap.m),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Rute komunitas',
-                      style: RunText.caption(color: c.muted),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(name, style: t.titleMedium),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${distanceKm.toStringAsFixed(0)} km',
-                      style: RunText.metricUnit(18, color: c.ink),
-                    ),
-                  ],
-                ),
-              ),
-              if (highlight) const UpdatedTag(),
-            ],
-          ),
-          if (note != null && note!.isNotEmpty) ...[
-            const SizedBox(height: Gap.s + 4),
-            Text(note!, style: t.bodyMedium?.copyWith(color: c.muted)),
-          ],
-        ],
-      ),
     );
   }
 }
 
-/// Event card with a big date on the left.
+/// Event card with the date on the left.
 class RaceBannerView extends StatelessWidget {
   const RaceBannerView({
     super.key,
@@ -166,75 +235,44 @@ class RaceBannerView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = RunColors.of(context);
-    final t = Theme.of(context).textTheme;
     final d = date;
-    return RunCard(
-      highlight: highlight,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                constraints: const BoxConstraints(minWidth: 72),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Gap.s + 4,
-                  vertical: Gap.s + 2,
-                ),
-                decoration: BoxDecoration(
-                  color: c.surfaceRaised,
-                  borderRadius: BorderRadius.circular(Radii.control),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      d == null ? '—' : '${d.day}',
-                      style: RunText.metric(40, color: c.ink),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      d == null ? 'TBA' : monthsShort[d.month - 1],
-                      style: RunText.caption(color: c.ink),
-                    ),
-                    if (d != null)
-                      Text('${d.year}', style: RunText.caption(color: c.muted)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: Gap.m),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Event lari', style: RunText.caption(color: c.muted)),
-                    const SizedBox(height: 4),
-                    Text(title, style: t.titleLarge),
-                    if (subtitle != null && subtitle!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle!,
-                        style: t.bodyMedium?.copyWith(color: c.muted),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (buttonLabel != null && buttonLabel!.isNotEmpty) ...[
-            const SizedBox(height: Gap.m),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: onPressed,
-                child: Text(buttonLabel!),
+    final m = d == null ? null : monthsShort[d.month - 1];
+    final month = m == null ? 'TBA' : '${m[0]}${m.substring(1).toLowerCase()}';
+    final dateBox = AspectRatio(
+      aspectRatio: 1,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.surfaceRaised,
+          borderRadius: BorderRadius.circular(Radii.tag + 2),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            FittedBox(
+              child: Text(
+                d == null ? '—' : '${d.day}',
+                style: RunText.metric(24, color: c.ink),
               ),
             ),
+            FittedBox(
+              child: Text(month, style: RunText.caption(color: c.muted)),
+            ),
           ],
-        ],
+        ),
       ),
+    );
+    final parts = [
+      if (subtitle != null && subtitle!.isNotEmpty) subtitle!,
+      if (d != null) '${d.year}',
+    ];
+    return _InfoTile(
+      leading: dateBox,
+      title: title,
+      subtitle: parts.join(' · '),
+      highlight: highlight,
+      action: buttonLabel == null || buttonLabel!.isEmpty
+          ? null
+          : FilledButton(onPressed: onPressed, child: Text(buttonLabel!)),
     );
   }
 }
@@ -256,23 +294,18 @@ class TipTextView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const CoachAvatar(),
-          const SizedBox(width: Gap.m),
+          const SizedBox(width: Gap.s + 4),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Catatan pelatih',
-                    style: RunText.caption(color: c.muted),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(text, style: Theme.of(context).textTheme.bodyLarge),
-                ],
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: c.ink),
               ),
             ),
           ),
+          if (highlight) ...[const SizedBox(width: Gap.s), const UpdatedTag()],
         ],
       ),
     );
@@ -280,7 +313,7 @@ class TipTextView extends StatelessWidget {
 }
 
 class CoachAvatar extends StatelessWidget {
-  const CoachAvatar({super.key, this.size = 32});
+  const CoachAvatar({super.key, this.size = 28});
 
   final double size;
 
@@ -305,7 +338,7 @@ class CoachAvatar extends StatelessWidget {
 
 /// Soft pulsing placeholder while the program is being composed.
 class SkeletonCard extends StatefulWidget {
-  const SkeletonCard({super.key, this.height = 180});
+  const SkeletonCard({super.key, this.height = 120});
 
   final double height;
 
@@ -334,7 +367,7 @@ class _SkeletonCardState extends State<SkeletonCard>
       height: h,
       decoration: BoxDecoration(
         color: c.surfaceRaised,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(Radii.tag),
       ),
     );
     return FadeTransition(
@@ -348,13 +381,13 @@ class _SkeletonCardState extends State<SkeletonCard>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              bar(64, 22),
+              bar(56, 18),
               const SizedBox(height: Gap.m),
-              bar(140, 40),
+              bar(120, 32),
               const SizedBox(height: Gap.s),
-              bar(110, 16),
+              bar(160, 14),
               const Spacer(),
-              bar(double.infinity, 6),
+              bar(double.infinity, 4),
             ],
           ),
         ),

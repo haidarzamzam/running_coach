@@ -4,7 +4,7 @@ import '../data/workouts.dart';
 import '../theme/app_theme.dart';
 import 'program_scope.dart';
 
-/// Small coloured chip with the workout kind label.
+/// Small coloured tag with the workout kind label.
 class KindChip extends StatelessWidget {
   const KindChip(this.kind, {super.key});
 
@@ -16,7 +16,7 @@ class KindChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: kind.color,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(Radii.tag),
       ),
       child: Text(
         kind.label,
@@ -26,20 +26,22 @@ class KindChip extends StatelessWidget {
   }
 }
 
-/// Card surface with a hover outline on web/desktop.
+/// Card surface: white on the page background, one hairline, no shadow.
 class RunCard extends StatefulWidget {
   const RunCard({
     super.key,
     required this.child,
     this.highlight = false,
-    this.padding = const EdgeInsets.all(Gap.l),
-    this.borderColor,
+    this.padding = const EdgeInsets.all(Gap.l - 4),
+    this.clip = false,
   });
 
   final Widget child;
   final bool highlight;
   final EdgeInsets padding;
-  final Color? borderColor;
+
+  /// Clip children to the rounded corners (lists with row highlights).
+  final bool clip;
 
   @override
   State<RunCard> createState() => _RunCardState();
@@ -51,25 +53,30 @@ class _RunCardState extends State<RunCard> {
   @override
   Widget build(BuildContext context) {
     final c = RunColors.of(context);
-    final border =
-        widget.borderColor ??
-        (widget.highlight
-            ? c.accent
-            : _hover
-            ? c.muted.withValues(alpha: 0.4)
-            : c.outline);
+    final border = widget.highlight
+        ? c.accent
+        : _hover
+        ? c.muted.withValues(alpha: 0.35)
+        : c.outline;
+    final radius = BorderRadius.circular(Radii.card);
+    Widget child = Padding(padding: widget.padding, child: widget.child);
+    if (widget.clip) {
+      child = ClipRRect(
+        borderRadius: BorderRadius.circular(Radii.card - 1),
+        child: child,
+      );
+    }
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: widget.padding,
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(Radii.card),
-          border: Border.all(color: border, width: widget.highlight ? 2 : 1),
+          borderRadius: radius,
+          border: Border.all(color: border),
         ),
-        child: widget.child,
+        child: child,
       ),
     );
   }
@@ -83,12 +90,15 @@ class UpdatedTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = RunColors.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: c.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(Radii.tag),
       ),
-      child: Text('Diperbarui', style: RunText.caption(color: c.accent)),
+      child: Text(
+        'Diperbarui',
+        style: RunText.caption(color: c.accent).copyWith(fontSize: 12),
+      ),
     );
   }
 }
@@ -152,29 +162,64 @@ String formatDuration(int min) {
   return m == 0 ? '$h jam' : '$h j $m mnt';
 }
 
+/// Big number with a smaller unit: "12.0 km".
+class MetricValue extends StatelessWidget {
+  const MetricValue(
+    this.value, {
+    super.key,
+    this.unit = 'km',
+    this.size = 32,
+    this.prefix,
+  });
+
+  final String value;
+  final String unit;
+  final double size;
+  final String? prefix;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RunColors.of(context);
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (prefix != null)
+            TextSpan(
+              text: prefix,
+              style: RunText.metricUnit(size * 0.5, color: c.muted),
+            ),
+          TextSpan(
+            text: value,
+            style: RunText.metric(size, color: c.ink),
+          ),
+          TextSpan(
+            text: ' $unit',
+            style: RunText.metricUnit(size * 0.45, color: c.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// How a workout card is drawn. The program layout makes the next workout
-/// [featured] and every other one a compact [row].
+/// [featured] and every other one a [row] in the week list.
 enum WorkoutStyle { featured, row }
 
 class WorkoutStyleScope extends InheritedWidget {
   const WorkoutStyleScope({
     super.key,
     required this.style,
-    this.isNext = false,
     required super.child,
   });
 
   final WorkoutStyle style;
 
-  /// The featured card is the next workout from today.
-  final bool isNext;
-
-  static WorkoutStyleScope? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<WorkoutStyleScope>();
+  static WorkoutStyle? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WorkoutStyleScope>()?.style;
 
   @override
-  bool updateShouldNotify(WorkoutStyleScope old) =>
-      old.style != style || old.isNext != isNext;
+  bool updateShouldNotify(WorkoutStyleScope old) => old.style != style;
 }
 
 class WorkoutCardView extends StatelessWidget {
@@ -193,23 +238,16 @@ class WorkoutCardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scope = WorkoutStyleScope.maybeOf(context);
-    if (scope?.style == WorkoutStyle.row) {
+    if (WorkoutStyleScope.maybeOf(context) == WorkoutStyle.row) {
       return _WorkoutRow(view: view, highlight: highlight, onStart: onStart);
     }
-    return _FeaturedWorkout(
-      view: view,
-      highlight: highlight,
-      onStart: onStart,
-      isNext: scope?.isNext ?? false,
-    );
+    return _FeaturedWorkout(view: view, highlight: highlight, onStart: onStart);
   }
 }
 
-String _dayHeading(int? day, {required bool isNext}) {
-  if (day == null) return isNext ? 'Latihan berikutnya' : '';
-  final name = day == todayIndex() ? 'Hari ini' : dayLong[day];
-  return isNext ? 'Latihan berikutnya · $name' : name;
+String _dayName(int? day) {
+  if (day == null) return '';
+  return day == todayIndex() ? 'Hari ini' : dayLong[day];
 }
 
 /// The one big card on the screen: the next workout to run.
@@ -218,86 +256,98 @@ class _FeaturedWorkout extends StatelessWidget {
     required this.view,
     required this.highlight,
     required this.onStart,
-    required this.isNext,
   });
 
   final WorkoutView view;
   final bool highlight;
   final VoidCallback? onStart;
-  final bool isNext;
 
   @override
   Widget build(BuildContext context) {
     final c = RunColors.of(context);
     final t = Theme.of(context).textTheme;
-    final heading = _dayHeading(view.day, isNext: isNext);
+    final v = view;
+
+    final head = Row(
+      children: [
+        KindChip(v.kind),
+        if (highlight) ...[const SizedBox(width: Gap.s), const UpdatedTag()],
+        const Spacer(),
+        Text(_dayName(v.day), style: t.labelLarge?.copyWith(color: c.muted)),
+      ],
+    );
+
+    final main = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (v.isRest)
+          Text('Istirahat', style: RunText.metric(44, color: c.ink))
+        else
+          MetricValue(
+            formatKm(v.distanceKm),
+            size: 56,
+            prefix: v.approximate ? '±' : null,
+          ),
+        if (!v.isRest) ...[
+          const SizedBox(height: Gap.s),
+          Text(v.title, style: t.titleMedium),
+        ],
+        if (v.detail != null && v.detail!.isNotEmpty) ...[
+          const SizedBox(height: Gap.xs),
+          Text(v.detail!, style: t.bodyMedium?.copyWith(color: c.muted)),
+        ],
+      ],
+    );
+
+    final side = v.isRest
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Targets(view: v),
+              const SizedBox(height: Gap.m),
+              EffortBar(effort: v.effort, color: v.kind.color),
+              if (onStart != null) ...[
+                const SizedBox(height: Gap.l - 4),
+                FilledButton.icon(
+                  onPressed: onStart,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Mulai latihan'),
+                ),
+              ],
+            ],
+          );
 
     return RunCard(
       highlight: highlight,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Wrap(
-            spacing: Gap.s,
-            runSpacing: Gap.s,
-            crossAxisAlignment: WrapCrossAlignment.center,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = MediaQuery.textScalerOf(context).scale(1);
+          final wide = side != null && box.maxWidth / scale >= 520;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              KindChip(view.kind),
-              if (heading.isNotEmpty)
-                Text(heading, style: RunText.caption(color: c.muted)),
-              if (highlight) const UpdatedTag(),
+              head,
+              const SizedBox(height: Gap.m),
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: main),
+                    const SizedBox(width: Gap.l),
+                    SizedBox(width: 240, child: side),
+                  ],
+                )
+              else ...[
+                main,
+                if (side != null) ...[const SizedBox(height: Gap.l - 4), side],
+              ],
             ],
-          ),
-          const SizedBox(height: Gap.m),
-          if (view.isRest)
-            Text('Istirahat', style: RunText.metric(44, color: c.ink))
-          else
-            Text.rich(
-              TextSpan(
-                children: [
-                  if (view.approximate)
-                    TextSpan(
-                      text: '±',
-                      style: RunText.metricUnit(32, color: c.muted),
-                    ),
-                  TextSpan(
-                    text: formatKm(view.distanceKm),
-                    style: RunText.metric(64, color: c.ink),
-                  ),
-                  TextSpan(
-                    text: ' km',
-                    style: RunText.metricUnit(28, color: c.muted),
-                  ),
-                ],
-              ),
-            ),
-          if (!view.isRest) ...[
-            const SizedBox(height: Gap.s),
-            Text(view.title, style: t.titleMedium),
-          ],
-          if (view.detail != null && view.detail!.isNotEmpty) ...[
-            const SizedBox(height: Gap.xs),
-            Text(view.detail!, style: t.bodyMedium?.copyWith(color: c.muted)),
-          ],
-          if (!view.isRest) ...[
-            const SizedBox(height: Gap.m),
-            _Targets(view: view),
-            const SizedBox(height: Gap.m),
-            EffortBar(effort: view.effort, color: view.kind.color),
-          ],
-          if (onStart != null && !view.isRest) ...[
-            const SizedBox(height: Gap.l),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                onPressed: onStart,
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Mulai latihan'),
-              ),
-            ),
-          ],
-        ],
+          );
+        },
       ),
     );
   }
@@ -311,12 +361,13 @@ class _Targets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasDuration = view.durationMin != null && view.durationMin! > 0;
     return Wrap(
       spacing: Gap.l,
       runSpacing: Gap.s,
       children: [
         _Metric(label: 'Pace', text: view.paceText),
-        if (view.durationMin != null && view.durationMin! > 0)
+        if (hasDuration)
           _Metric(
             label: 'Durasi',
             text: '±${formatDuration(view.durationMin!)}',
@@ -373,21 +424,38 @@ class _WorkoutRowState extends State<_WorkoutRow> {
     final v = widget.view;
     final day = v.day;
     final isToday = day != null && day == todayIndex();
+    // One fixed column for "Sen".."Min" so every title starts on one line.
+    final dayWidth = MediaQuery.textScalerOf(context).scale(44);
+
+    final subtitle = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: v.kind.label,
+            style: RunText.label(color: c.muted).copyWith(fontSize: 11),
+          ),
+          if (!v.isRest)
+            TextSpan(
+              text: '  ·  ${v.paceText}',
+              style: RunText.caption(color: c.muted),
+            ),
+        ],
+      ),
+    );
 
     final summary = Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Container(
-          width: 4,
-          height: 40,
+          width: 3,
+          height: 36,
           decoration: BoxDecoration(
             color: v.kind.color,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
-        const SizedBox(width: Gap.m),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 40),
+        const SizedBox(width: Gap.s + 4),
+        SizedBox(
+          width: dayWidth,
           child: Padding(
             padding: const EdgeInsets.only(right: Gap.s),
             child: Text(
@@ -404,52 +472,40 @@ class _WorkoutRowState extends State<_WorkoutRow> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                v.isRest ? 'Istirahat' : v.title,
-                style: t.titleMedium,
-                maxLines: _open ? null : 1,
-                overflow: _open ? null : TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: Gap.s,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              Row(
                 children: [
-                  KindChip(v.kind),
-                  if (!v.isRest)
-                    Text(
-                      v.paceText,
-                      style: RunText.metricUnit(16, color: c.muted),
+                  Flexible(
+                    child: Text(
+                      v.isRest ? 'Istirahat' : v.title,
+                      style: t.titleSmall,
+                      maxLines: _open ? null : 1,
+                      overflow: _open ? null : TextOverflow.ellipsis,
                     ),
-                  if (widget.highlight) const UpdatedTag(),
+                  ),
+                  if (widget.highlight) ...[
+                    const SizedBox(width: Gap.s),
+                    const UpdatedTag(),
+                  ],
                 ],
               ),
+              const SizedBox(height: 2),
+              subtitle,
             ],
           ),
         ),
         const SizedBox(width: Gap.s),
-        if (!v.isRest)
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: formatKmShort(v.distanceKm),
-                      style: RunText.metric(28, color: c.ink),
-                    ),
-                    TextSpan(
-                      text: ' km',
-                      style: RunText.metricUnit(16, color: c.muted),
-                    ),
-                  ],
+        Expanded(
+          child: v.isRest
+              ? const SizedBox.shrink()
+              : Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: MetricValue(formatKmShort(v.distanceKm), size: 24),
+                  ),
                 ),
-              ),
-            ),
-          ),
+        ),
         const SizedBox(width: Gap.xs),
         Icon(
           _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
@@ -459,12 +515,41 @@ class _WorkoutRowState extends State<_WorkoutRow> {
       ],
     );
 
+    final details = Padding(
+      padding: EdgeInsets.only(
+        left: 3 + Gap.s + 4 + dayWidth,
+        top: Gap.m,
+        bottom: Gap.xs,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (v.detail != null && v.detail!.isNotEmpty) ...[
+            Text(v.detail!, style: t.bodyMedium?.copyWith(color: c.muted)),
+            const SizedBox(height: Gap.m),
+          ],
+          _Targets(view: v),
+          const SizedBox(height: Gap.m),
+          EffortBar(effort: v.effort, color: v.kind.color),
+          if (widget.onStart != null) ...[
+            const SizedBox(height: Gap.m),
+            OutlinedButton.icon(
+              onPressed: widget.onStart,
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Mulai latihan'),
+            ),
+          ],
+        ],
+      ),
+    );
+
     return Material(
       color: widget.highlight
-          ? c.accent.withValues(alpha: 0.06)
+          ? c.accent.withValues(alpha: 0.05)
           : Colors.transparent,
       child: InkWell(
-        onTap: () => setState(() => _open = !_open),
+        onTap: v.isRest ? null : () => setState(() => _open = !_open),
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: Gap.m,
@@ -477,41 +562,7 @@ class _WorkoutRowState extends State<_WorkoutRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
-              children: [
-                summary,
-                if (_open && !v.isRest)
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      left: 4 + Gap.m + 40,
-                      top: Gap.m,
-                      bottom: Gap.xs,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (v.detail != null && v.detail!.isNotEmpty) ...[
-                          Text(
-                            v.detail!,
-                            style: t.bodyMedium?.copyWith(color: c.muted),
-                          ),
-                          const SizedBox(height: Gap.m),
-                        ],
-                        _Targets(view: v),
-                        const SizedBox(height: Gap.m),
-                        EffortBar(effort: v.effort, color: v.kind.color),
-                        if (widget.onStart != null) ...[
-                          const SizedBox(height: Gap.m),
-                          OutlinedButton.icon(
-                            onPressed: widget.onStart,
-                            icon: const Icon(Icons.play_arrow_rounded),
-                            label: const Text('Mulai latihan'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-              ],
+              children: [summary, if (_open && !v.isRest) details],
             ),
           ),
         ),
@@ -589,7 +640,7 @@ class DayEntry {
 }
 
 /// The week as a training-load chart: one bar per day, height by distance,
-/// colour by kind. The hard days and the long run stand out at a glance.
+/// colour by kind, the distance sitting right on top of its bar.
 class WeekPlanView extends StatelessWidget {
   const WeekPlanView({
     super.key,
@@ -600,11 +651,13 @@ class WeekPlanView extends StatelessWidget {
   });
 
   final List<DayEntry> days;
+
+  /// Plan name from the model or the built-in program.
   final String title;
   final bool highlight;
   final ValueChanged<int>? onTapDay;
 
-  static const _barArea = 96.0;
+  static const _barArea = 88.0;
 
   @override
   Widget build(BuildContext context) {
@@ -621,77 +674,65 @@ class WeekPlanView extends StatelessWidget {
         .length;
     final today = todayIndex();
 
+    final header = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 2,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title, style: t.titleMedium),
+              const SizedBox(height: 2),
+              Text(
+                '${weekRangeLabel(DateTime.now())} · $runs kali lari',
+                style: RunText.caption(color: c.muted),
+              ),
+              if (highlight) ...[
+                const SizedBox(height: Gap.xs),
+                const UpdatedTag(),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: Gap.m),
+        Expanded(
+          child: Align(
+            alignment: Alignment.topRight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topRight,
+              child: MetricValue(formatKm(total), size: 32),
+            ),
+          ),
+        ),
+      ],
+    );
+
     return RunCard(
       highlight: highlight,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            runAlignment: WrapAlignment.start,
-            crossAxisAlignment: WrapCrossAlignment.end,
-            spacing: Gap.m,
-            runSpacing: Gap.s,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Wrap(
-                    spacing: Gap.s,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(title, style: t.titleMedium),
-                      if (highlight) const UpdatedTag(),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$runs kali lari',
-                    style: RunText.caption(color: c.muted),
-                  ),
-                ],
-              ),
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: formatKm(total),
-                      style: RunText.metric(40, color: c.ink),
-                    ),
-                    TextSpan(
-                      text: ' km',
-                      style: RunText.metricUnit(20, color: c.muted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          header,
           const SizedBox(height: Gap.l),
           LayoutBuilder(
             builder: (context, box) {
               const minCol = 40.0;
               final fits = box.maxWidth >= minCol * 7;
-              final cols = [
-                for (var i = 0; i < 7; i++)
-                  _DayBar(
-                    day: i,
-                    entry: byDay[i],
-                    maxKm: maxKm,
-                    area: _barArea,
-                    isToday: i == today,
-                    onTap: onTapDay == null ? null : () => onTapDay!(i),
-                  ),
-              ];
               final row = Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   for (var i = 0; i < 7; i++)
-                    fits
-                        ? Expanded(child: cols[i])
-                        : SizedBox(width: minCol + 8, child: cols[i]),
+                    if (fits)
+                      Expanded(child: _bar(i, byDay, maxKm, today))
+                    else
+                      SizedBox(
+                        width: minCol + 8,
+                        child: _bar(i, byDay, maxKm, today),
+                      ),
                 ],
               );
               if (fits) return row;
@@ -705,6 +746,16 @@ class WeekPlanView extends StatelessWidget {
       ),
     );
   }
+
+  Widget _bar(int i, Map<int, DayEntry> byDay, double maxKm, int today) =>
+      _DayBar(
+        day: i,
+        entry: byDay[i],
+        maxKm: maxKm,
+        area: _barArea,
+        isToday: i == today,
+        onTap: onTapDay == null ? null : () => onTapDay!(i),
+      );
 }
 
 class _DayBar extends StatelessWidget {
@@ -731,47 +782,49 @@ class _DayBar extends StatelessWidget {
     final kind = entry?.kind ?? WorkoutKind.rest;
     final km = entry?.distanceKm ?? 0;
     final isRest = kind == WorkoutKind.rest || km == 0;
-    final h = isRest || maxKm <= 0 ? 4.0 : 12 + (area - 12) * (km / maxKm);
-    final kmLabel = isRest ? '–' : formatKmShort(km);
+    final h = isRest || maxKm <= 0 ? 4.0 : 10 + (area - 10) * (km / maxKm);
+    final kmLabel = formatKmShort(km);
 
     return Semantics(
       button: onTap != null,
       label:
-          '${dayLong[day]}, ${isRest ? 'istirahat' : '${kind.label}, $kmLabel km'}'
+          '${dayLong[day]}, '
+          '${isRest ? 'istirahat' : '${kind.label}, $kmLabel km'}'
           '${isToday ? ', hari ini' : ''}',
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(Radii.tag + 2),
         mouseCursor: onTap == null ? null : SystemMouseCursors.click,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  kmLabel,
-                  style: RunText.metricUnit(
-                    18,
-                    color: isRest ? c.muted : c.ink,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
+              // The label rides on top of its bar.
               SizedBox(
-                height: area,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Container(
-                    height: h,
-                    constraints: const BoxConstraints(maxWidth: 36),
-                    decoration: BoxDecoration(
-                      color: isRest ? c.outline : kind.color,
-                      borderRadius: BorderRadius.circular(6),
+                height: area + 6 + MediaQuery.textScalerOf(context).scale(20),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (!isRest)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          kmLabel,
+                          style: RunText.metricUnit(16, color: c.ink),
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    Container(
+                      height: h,
+                      constraints: const BoxConstraints(maxWidth: 32),
+                      decoration: BoxDecoration(
+                        color: isRest ? c.outline : kind.color,
+                        borderRadius: BorderRadius.circular(Radii.tag),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
               const SizedBox(height: Gap.s),

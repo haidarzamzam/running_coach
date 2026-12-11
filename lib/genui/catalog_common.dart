@@ -71,7 +71,7 @@ CatalogItem programItem({required String description}) => CatalogItem(
         for (final id in ids)
           if (ctx.getComponent(id) case final comp?)
             ProgramBlock(
-              isWorkoutCard: comp.type == 'WorkoutCard',
+              group: _groupOf(comp.type),
               day: parseDay(comp.properties['day']),
               isRest: _isRest(comp.properties),
               child: ctx.buildChild(id),
@@ -91,3 +91,12 @@ bool _isRest(Map<String, Object?> p) {
   return (type is String && type.toLowerCase() == 'rest') ||
       (id is String && id.toUpperCase() == 'REST');
 }
+
+BlockGroup _groupOf(String type) => switch (type) {
+  'WeekPlan' => BlockGroup.week,
+  'WorkoutCard' => BlockGroup.workout,
+  'RouteCard' => BlockGroup.route,
+  'RaceBanner' => BlockGroup.race,
+  'TipText' => BlockGroup.tip,
+  _ => BlockGroup.other,
+};

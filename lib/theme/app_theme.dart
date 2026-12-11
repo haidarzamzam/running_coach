@@ -10,9 +10,11 @@ abstract final class Gap {
   static const double xl = 32;
 }
 
+/// Three radii only: cards, controls (buttons, inputs) and small tags.
 abstract final class Radii {
-  static const double card = 20;
+  static const double card = 16;
   static const double control = 12;
+  static const double tag = 6;
   static const double pill = 999;
 }
 
@@ -243,6 +245,10 @@ ThemeData buildTheme(Brightness brightness) {
       fontSize: 16,
       fontWeight: FontWeight.w600,
     ),
+    titleSmall: inter.titleSmall?.copyWith(
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+    ),
     bodyLarge: inter.bodyLarge?.copyWith(fontSize: 16, height: 1.4),
     bodyMedium: inter.bodyMedium?.copyWith(fontSize: 14, height: 1.4),
     bodySmall: inter.bodySmall?.copyWith(
@@ -256,7 +262,9 @@ ThemeData buildTheme(Brightness brightness) {
     ),
   );
 
-  const pill = StadiumBorder();
+  final control = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(Radii.control),
+  );
   const minTarget = Size(48, 48);
 
   return base.copyWith(
@@ -289,7 +297,7 @@ ThemeData buildTheme(Brightness brightness) {
         foregroundColor: c.onAccent,
         minimumSize: minTarget,
         padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: 14),
-        shape: pill,
+        shape: control,
         textStyle: text.labelLarge,
       ),
     ),
@@ -299,7 +307,7 @@ ThemeData buildTheme(Brightness brightness) {
         minimumSize: minTarget,
         padding: const EdgeInsets.symmetric(horizontal: Gap.l, vertical: 14),
         side: BorderSide(color: c.outline, width: 1.5),
-        shape: pill,
+        shape: control,
         textStyle: text.labelLarge,
       ),
     ),
@@ -307,7 +315,7 @@ ThemeData buildTheme(Brightness brightness) {
       style: TextButton.styleFrom(
         foregroundColor: c.accent,
         minimumSize: minTarget,
-        shape: pill,
+        shape: control,
         textStyle: text.labelLarge,
       ),
     ),
@@ -318,7 +326,7 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: c.surface,
       side: BorderSide(color: c.outline),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.control),
+        borderRadius: BorderRadius.circular(Radii.tag + 2),
       ),
       labelStyle: text.bodyMedium?.copyWith(color: c.ink),
       padding: const EdgeInsets.symmetric(horizontal: Gap.s, vertical: 6),

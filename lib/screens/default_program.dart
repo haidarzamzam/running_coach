@@ -95,9 +95,10 @@ class DefaultProgram extends StatelessWidget {
     return ProgramLayout(
       blocks: [
         ProgramBlock(
+          group: BlockGroup.week,
           child: WeekPlanView(
             title:
-                'Program bawaan ${profile.goal.code} · minggu 1 dari '
+                'Program bawaan ${profile.goal.code}, minggu 1 dari '
                 '${profile.goal.programWeeks}',
             days: days,
             onTapDay: ctrl?.scrollToDay,
@@ -106,7 +107,7 @@ class DefaultProgram extends StatelessWidget {
         for (final e in week.entries)
           if (e.value != 'REST')
             ProgramBlock(
-              isWorkoutCard: true,
+              group: BlockGroup.workout,
               day: e.key,
               child: DayAnchor(
                 day: e.key,
@@ -127,6 +128,7 @@ class DefaultProgram extends StatelessWidget {
               ),
             ),
         const ProgramBlock(
+          group: BlockGroup.tip,
           child: TipTextView(
             text:
                 'Lari easy beneran santai ya. Kalau napas sudah ngos-ngosan, '
