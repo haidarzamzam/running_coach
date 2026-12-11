@@ -215,8 +215,10 @@ class WorkoutCardView extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(height: Gap.xs),
-          Text(view.title, style: t.titleMedium),
+          if (!view.isRest) ...[
+            const SizedBox(height: Gap.xs),
+            Text(view.title, style: t.titleMedium),
+          ],
           if (view.detail != null && view.detail!.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(view.detail!, style: t.bodySmall),
