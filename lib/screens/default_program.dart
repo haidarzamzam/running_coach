@@ -38,7 +38,9 @@ Map<int, String> defaultWeek(UserProfile p) {
   final longId = longs
       .where((w) => w.distanceKm <= limit)
       .map((w) => w.id)
-      .followedBy([pick(['EASY-10K', 'EASY-8K', 'EASY-6K', 'EASY-5K'])])
+      .followedBy([
+        pick(['EASY-10K', 'EASY-8K', 'EASY-6K', 'EASY-5K']),
+      ])
       .first;
 
   final week = {for (var d = 0; d < 7; d++) d: 'REST'};

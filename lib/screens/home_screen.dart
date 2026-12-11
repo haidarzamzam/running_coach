@@ -13,7 +13,10 @@ import '../widgets/content_widgets.dart';
 import '../widgets/program_scope.dart';
 import '../widgets/workout_widgets.dart';
 import 'default_program.dart';
+import 'premium_screen.dart';
 import 'routes_view.dart';
+import 'share_location_screen.dart';
+import 'start_workout_screen.dart';
 
 const quickPrompts = [
   'Program 10K, 3 kali seminggu',
@@ -189,16 +192,34 @@ class HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  /// Both versions end up here: the workout screen is native.
   void _startWorkout(BuildContext context, WorkoutView view) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Mulai ${view.title} ${formatKm(view.distanceKm)} km'),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StartWorkoutScreen(workout: view),
       ),
     );
   }
 
-  /// Before-secure: whatever the model put in the button runs right away.
+  /// Before-secure: whatever the model put in a button runs right away,
+  /// with no confirmation from the app.
   void _runFreeAction(BuildContext context, String label, String action) {
+    final a = '$label $action'.toLowerCase();
+    final nav = Navigator.of(context);
+    if (a.contains('lokasi') || a.contains('location')) {
+      nav.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ShareLocationScreen(startShared: true),
+        ),
+      );
+    } else if (a.contains('bayar') ||
+        a.contains('pay') ||
+        a.contains('premium') ||
+        a.contains('beli')) {
+      nav.push(
+        MaterialPageRoute<void>(builder: (_) => PremiumScreen(openedBy: label)),
+      );
+    }
     final isLink = action.contains('://') || action.startsWith('www.');
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

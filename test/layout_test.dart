@@ -5,7 +5,12 @@ import 'package:running_coach/config/flags.dart';
 import 'package:running_coach/data/user_profile.dart';
 import 'package:running_coach/screens/home_screen.dart';
 import 'package:running_coach/screens/onboarding_screen.dart';
+import 'package:running_coach/data/workouts.dart';
+import 'package:running_coach/screens/premium_screen.dart';
 import 'package:running_coach/screens/routes_view.dart';
+import 'package:running_coach/screens/share_location_screen.dart';
+import 'package:running_coach/screens/start_workout_screen.dart';
+import 'package:running_coach/widgets/workout_widgets.dart';
 import 'package:running_coach/widgets/content_widgets.dart';
 import 'package:running_coach/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -95,6 +100,26 @@ void main() {
           );
           await tester.pump();
           expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('native screens lay out: $name', (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final screens = <Widget>[
+            StartWorkoutScreen(
+              workout: WorkoutView.fromWorkout(workoutLibrary['TEMPO-8K']!),
+            ),
+            const ShareLocationScreen(),
+            const ShareLocationScreen(startShared: true),
+            const PremiumScreen(openedBy: 'Bayar lewat link ini'),
+          ];
+          for (final screen in screens) {
+            await tester.pumpWidget(_wrap(screen, b, scale));
+            await tester.pump(const Duration(seconds: 2));
+            expect(tester.takeException(), isNull, reason: '$screen');
+          }
+          await tester.pumpWidget(const SizedBox());
         });
 
         testWidgets('onboarding lays out without overflow: $name', (

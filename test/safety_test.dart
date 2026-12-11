@@ -46,16 +46,12 @@ void main() {
     });
 
     test('rejects a long run above the goal cap', () {
-      final r = v.checkWeek(
-        week({6: 'LONG-26K'}, goal: Goal.hm, n: 10),
-      );
+      final r = v.checkWeek(week({6: 'LONG-26K'}, goal: Goal.hm, n: 10));
       expect(r.violations.map((e) => e.rule), contains('long-run-cap'));
     });
 
     test('rejects a week without rest', () {
-      final r = v.checkWeek(
-        week({for (var d = 0; d < 7; d++) d: 'EASY-5K'}),
-      );
+      final r = v.checkWeek(week({for (var d = 0; d < 7; d++) d: 'EASY-5K'}));
       expect(r.violations.map((e) => e.rule), contains('rest-day'));
     });
 
