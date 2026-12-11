@@ -92,15 +92,7 @@ final _workoutCard = CatalogItem(
     );
     return DayAnchor(
       day: day,
-      child: Builder(
-        builder: (context) => WorkoutCardView(
-          view: view,
-          highlight: changed,
-          onStart: ctrl?.onStartWorkout == null
-              ? null
-              : () => ctrl!.onStartWorkout!(context, view),
-        ),
-      ),
+      child: WorkoutCardView(view: view, highlight: changed),
     );
   }),
 );

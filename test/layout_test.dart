@@ -5,12 +5,9 @@ import 'package:running_coach/config/flags.dart';
 import 'package:running_coach/data/user_profile.dart';
 import 'package:running_coach/screens/home_screen.dart';
 import 'package:running_coach/screens/profile_sheet.dart';
-import 'package:running_coach/data/workouts.dart';
 import 'package:running_coach/screens/premium_screen.dart';
 import 'package:running_coach/data/routes.dart';
 import 'package:running_coach/screens/share_location_screen.dart';
-import 'package:running_coach/screens/start_workout_screen.dart';
-import 'package:running_coach/widgets/workout_widgets.dart';
 import 'package:running_coach/widgets/content_widgets.dart';
 import 'package:running_coach/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,11 +60,8 @@ void main() {
           );
           await tester.pump();
           expect(tester.takeException(), isNull);
-          // One featured workout with the only "Mulai latihan" button.
-          expect(
-            find.text('Mulai latihan', skipOffstage: false),
-            findsOneWidget,
-          );
+          // No start button anywhere: the plan is read-only.
+          expect(find.text('Mulai latihan', skipOffstage: false), findsNothing);
           expect(find.text('Rute'), findsNothing);
 
           // Opening a row of the week list must not overflow either.
@@ -120,9 +114,6 @@ void main() {
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
           final screens = <Widget>[
-            StartWorkoutScreen(
-              workout: WorkoutView.fromWorkout(workoutLibrary['TEMPO-8K']!),
-            ),
             const ShareLocationScreen(),
             const ShareLocationScreen(startShared: true),
             const PremiumScreen(openedBy: 'Bayar lewat link ini'),

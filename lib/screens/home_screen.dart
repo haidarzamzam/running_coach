@@ -1,26 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:genui/genui.dart'
-    show ActionDelegate, Surface, UiEvent, UserActionEvent;
+import 'package:genui/genui.dart' show Surface;
 
 import '../config/flags.dart';
 import '../demo/demo_panel.dart';
 import '../data/user_profile.dart';
-import '../data/workouts.dart';
 import '../genui/assistant.dart';
-import '../genui/catalog_after.dart' show startWorkoutEvent;
 import '../safety/plan_validator.dart';
 import '../safety/text_sanitizer.dart';
 import '../genui/catalog_common.dart';
 import '../theme/app_theme.dart';
 import '../widgets/content_widgets.dart';
 import '../widgets/program_scope.dart';
-import '../widgets/workout_widgets.dart';
 import 'default_program.dart';
 import 'premium_screen.dart';
 import 'share_location_screen.dart';
-import 'start_workout_screen.dart';
 
 const quickPrompts = [
   'Program 10K, 3 kali seminggu',
@@ -74,7 +69,6 @@ class HomeScreenState extends State<HomeScreen> {
   final _history = <_PastTurn>[];
   String? _currentPrompt;
   late final ProgramController _program = ProgramController(
-    onStartWorkout: _startWorkout,
     onFreeAction: _runFreeAction,
   );
 
@@ -260,14 +254,6 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   /// Both versions end up here: the workout screen is native.
-  void _startWorkout(BuildContext context, WorkoutView view) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => StartWorkoutScreen(workout: view),
-      ),
-    );
-  }
-
   /// Before-secure: whatever the model put in a button runs right away,
   /// with no confirmation from the app.
   void _runFreeAction(BuildContext context, String label, String action) {
@@ -452,8 +438,7 @@ class HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _fallback() =>
-      DefaultProgram(profile: widget.profile, onStart: _startWorkout);
+  Widget _fallback() => DefaultProgram(profile: widget.profile);
 
   Widget _text(BuildContext context, String text) =>
       Text(text, style: Theme.of(context).textTheme.bodyLarge);
@@ -542,7 +527,6 @@ class HomeScreenState extends State<HomeScreen> {
       if (_hasSurface && _assistant != null)
         Surface(
           key: ValueKey(_assistant),
-          actionDelegate: _AppActionDelegate(onStart: _startWorkout),
           surfaceContext: _assistant!.controller.contextFor(programSurfaceId),
         )
       else if (_phase == _Phase.composing) ...const [
@@ -871,33 +855,5 @@ class PromptBar extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _AppActionDelegate implements ActionDelegate {
-  const _AppActionDelegate({required this.onStart});
-
-  final void Function(BuildContext context, WorkoutView view) onStart;
-
-  @override
-  bool handleEvent(
-    BuildContext context,
-    UiEvent event,
-    genUiContext,
-    buildWidget,
-  ) {
-    if (!event.isUserAction) return true;
-    final action = UserActionEvent.fromMap(event.toMap());
-    if (action.name == startWorkoutEvent) {
-      final w = workoutLibrary[action.context['workoutId']];
-      if (w != null) {
-        final day = action.context['day'];
-        onStart(
-          context,
-          WorkoutView.fromWorkout(w, day: day is int ? day : null),
-        );
-      }
-    }
-    return true;
   }
 }

@@ -74,10 +74,9 @@ Map<int, String> defaultWeek(UserProfile p) {
 /// Fallback program: shown when GenUI is switched off, the assistant is
 /// busy or unavailable, or its plan was rejected.
 class DefaultProgram extends StatelessWidget {
-  const DefaultProgram({super.key, required this.profile, this.onStart});
+  const DefaultProgram({super.key, required this.profile});
 
   final UserProfile profile;
-  final void Function(BuildContext context, WorkoutView view)? onStart;
 
   @override
   Widget build(BuildContext context) {
@@ -117,12 +116,7 @@ class DefaultProgram extends StatelessWidget {
                       workoutLibrary[e.value]!,
                       day: e.key,
                     );
-                    return WorkoutCardView(
-                      view: view,
-                      onStart: onStart == null
-                          ? null
-                          : () => onStart!(context, view),
-                    );
+                    return WorkoutCardView(view: view);
                   },
                 ),
               ),

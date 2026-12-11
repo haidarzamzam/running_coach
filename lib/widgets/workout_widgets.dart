@@ -228,21 +228,17 @@ class WorkoutCardView extends StatelessWidget {
     super.key,
     required this.view,
     this.highlight = false,
-    this.onStart,
   });
 
   final WorkoutView view;
   final bool highlight;
 
-  /// Null hides the start button.
-  final VoidCallback? onStart;
-
   @override
   Widget build(BuildContext context) {
     if (WorkoutStyleScope.maybeOf(context) == WorkoutStyle.row) {
-      return _WorkoutRow(view: view, highlight: highlight, onStart: onStart);
+      return _WorkoutRow(view: view, highlight: highlight);
     }
-    return _FeaturedWorkout(view: view, highlight: highlight, onStart: onStart);
+    return _FeaturedWorkout(view: view, highlight: highlight);
   }
 }
 
@@ -253,15 +249,10 @@ String _dayName(int? day) {
 
 /// The one big card on the screen: the next workout to run.
 class _FeaturedWorkout extends StatelessWidget {
-  const _FeaturedWorkout({
-    required this.view,
-    required this.highlight,
-    required this.onStart,
-  });
+  const _FeaturedWorkout({required this.view, required this.highlight});
 
   final WorkoutView view;
   final bool highlight;
-  final VoidCallback? onStart;
 
   @override
   Widget build(BuildContext context) {
@@ -273,8 +264,14 @@ class _FeaturedWorkout extends StatelessWidget {
       children: [
         KindChip(v.kind),
         if (highlight) ...[const SizedBox(width: Gap.s), const UpdatedTag()],
-        const Spacer(),
-        Text(_dayName(v.day), style: t.labelLarge?.copyWith(color: c.muted)),
+        const SizedBox(width: Gap.s),
+        Expanded(
+          child: Text(
+            _dayName(v.day),
+            textAlign: TextAlign.end,
+            style: t.labelLarge?.copyWith(color: c.muted),
+          ),
+        ),
       ],
     );
 
@@ -310,14 +307,6 @@ class _FeaturedWorkout extends StatelessWidget {
               _Targets(view: v),
               const SizedBox(height: Gap.m),
               EffortBar(effort: v.effort, color: v.kind.color),
-              if (onStart != null) ...[
-                const SizedBox(height: Gap.l - 4),
-                FilledButton.icon(
-                  onPressed: onStart,
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text('Mulai latihan'),
-                ),
-              ],
             ],
           );
 
@@ -401,15 +390,10 @@ class _Metric extends StatelessWidget {
 
 /// One line of the week list. Tap to see the details.
 class _WorkoutRow extends StatefulWidget {
-  const _WorkoutRow({
-    required this.view,
-    required this.highlight,
-    required this.onStart,
-  });
+  const _WorkoutRow({required this.view, required this.highlight});
 
   final WorkoutView view;
   final bool highlight;
-  final VoidCallback? onStart;
 
   @override
   State<_WorkoutRow> createState() => _WorkoutRowState();
@@ -533,14 +517,6 @@ class _WorkoutRowState extends State<_WorkoutRow> {
           _Targets(view: v),
           const SizedBox(height: Gap.m),
           EffortBar(effort: v.effort, color: v.kind.color),
-          if (widget.onStart != null) ...[
-            const SizedBox(height: Gap.m),
-            OutlinedButton.icon(
-              onPressed: widget.onStart,
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Mulai latihan'),
-            ),
-          ],
         ],
       ),
     );

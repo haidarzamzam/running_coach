@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'workout_widgets.dart';
-
 /// Indonesian day names, Monday first.
 const dayShort = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const dayLong = [
@@ -67,7 +65,7 @@ String weekRangeLabel(DateTime now) {
 
 /// What the program surface needs from the app, without the catalog having
 /// to know about screens: scroll-to-day, which components just changed, and
-/// how to start a workout.
+/// the free actions of the before-secure catalog.
 class ProgramScope extends InheritedWidget {
   const ProgramScope({
     super.key,
@@ -85,11 +83,6 @@ class ProgramScope extends InheritedWidget {
       controller != oldWidget.controller;
 }
 
-typedef StartWorkoutCallback = void Function(
-  BuildContext context,
-  WorkoutView workout,
-);
-
 /// Runs a free-form action from generated UI (before-secure only).
 typedef FreeActionCallback = void Function(
   BuildContext context,
@@ -98,10 +91,7 @@ typedef FreeActionCallback = void Function(
 );
 
 class ProgramController extends ChangeNotifier {
-  ProgramController({this.onStartWorkout, this.onFreeAction});
-
-  /// Opens the workout. Set by the home screen.
-  StartWorkoutCallback? onStartWorkout;
+  ProgramController({this.onFreeAction});
 
   /// Executes an arbitrary action string straight from the model.
   FreeActionCallback? onFreeAction;

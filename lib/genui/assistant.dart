@@ -335,7 +335,7 @@ class SecureProgramTransport extends ProgramTransport {
           violations.addAll(
             validator.checkWeek(week, previous: _accepted).violations,
           );
-        case 'WorkoutCard' || 'StartWorkoutButton':
+        case 'WorkoutCard':
           final id = c['workoutId'];
           if (id is! String) break;
           final ctx = weekInMessage ?? _current;
