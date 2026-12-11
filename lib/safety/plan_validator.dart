@@ -64,7 +64,11 @@ class PlanValidator {
   }
 
   /// Rules for one workout on its own (used for each card).
-  List<PlanViolation> checkWorkout(String id, {Goal? goal, int weekNumber = 1}) {
+  List<PlanViolation> checkWorkout(
+    String id, {
+    Goal? goal,
+    int weekNumber = 1,
+  }) {
     final w = workoutLibrary[id];
     if (w == null) {
       return [PlanViolation('id', 'Latihan "$id" tidak ada di library.')];

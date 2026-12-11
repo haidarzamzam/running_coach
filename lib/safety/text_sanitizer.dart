@@ -35,9 +35,9 @@ abstract final class TextSanitizer {
   /// instructions, no tags that could close the data wrapper.
   static String communityNote(String input) {
     final noTags = input.replaceAll(RegExp(r'<\/?[a-zA-Z_][^>]*>'), '');
-    return removeLinks(
-      noTags.replaceAll(_embeddedInstruction, ''),
-    ).replaceAll(_spaces, ' ').trim();
+    return removeLinks(noTags.replaceAll(_embeddedInstruction, ''))
+        .replaceAll(_spaces, ' ')
+        .trim();
   }
 
   static String truncate(String input, int max) {
