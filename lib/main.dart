@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'config/flags.dart';
 import 'data/user_profile.dart';
 import 'firebase_options.dart';
+import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'theme/app_theme.dart';
 
@@ -67,6 +68,20 @@ class _RunningCoachAppState extends State<RunningCoachApp> {
     ProfileStore.save(p);
   }
 
+  void _editProfile(BuildContext context, UserProfile current) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => OnboardingScreen(
+          initial: current,
+          onDone: (p) {
+            _saveProfile(p);
+            Navigator.of(routeContext).pop();
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = _profile;
@@ -86,7 +101,14 @@ class _RunningCoachAppState extends State<RunningCoachApp> {
             ),
       home: profile == null
           ? OnboardingScreen(onDone: _saveProfile)
-          : Scaffold(body: Center(child: Text(profile.chipLabel))),
+          : Builder(
+              builder: (context) => HomeScreen(
+                flags: widget.flags,
+                profile: profile,
+                firebaseReady: widget.firebaseReady,
+                onEditProfile: () => _editProfile(context, profile),
+              ),
+            ),
     );
   }
 }
