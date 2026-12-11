@@ -11,8 +11,21 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final flags = AppFlags();
     await flags.init();
-    await tester.pumpWidget(RunningCoachApp(flags: flags));
-    expect(find.text('Mau lari sejauh apa?'), findsOneWidget);
+    await tester.pumpWidget(
+      RunningCoachApp(flags: flags, firebaseReady: false),
+    );
+    await tester.pump();
+    // No onboarding: the plan shows right away with the demo defaults.
+    expect(find.text('Asisten Latihan'), findsOneWidget);
+    expect(find.text('HM · 16 minggu'), findsOneWidget);
+
+    await tester.tap(find.text('HM · 16 minggu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Target latihan'), findsOneWidget);
+    await tester.tap(find.text('FM'));
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('FM · 18 minggu'), findsOneWidget);
   });
 
   test('panel choice beats Remote Config, which beats build value', () {

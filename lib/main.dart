@@ -6,7 +6,7 @@ import 'config/flags.dart';
 import 'data/user_profile.dart';
 import 'firebase_options.dart';
 import 'screens/home_screen.dart';
-import 'screens/onboarding_screen.dart';
+import 'screens/profile_sheet.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -48,7 +48,7 @@ class RunningCoachApp extends StatefulWidget {
   final AppFlags flags;
   final bool firebaseReady;
 
-  /// Null shows onboarding first.
+  /// Saved profile; null starts with the demo defaults (HM, 10 km, 4 days).
   final UserProfile? initialProfile;
 
   @override
@@ -56,7 +56,7 @@ class RunningCoachApp extends StatefulWidget {
 }
 
 class _RunningCoachAppState extends State<RunningCoachApp> {
-  late UserProfile? _profile = widget.initialProfile;
+  late UserProfile _profile = widget.initialProfile ?? UserProfile.demoDefault;
 
   /// Optional text scale for testing large fonts: --dart-define=TEXT_SCALE=2
   static final _textScale = double.tryParse(
@@ -68,18 +68,9 @@ class _RunningCoachAppState extends State<RunningCoachApp> {
     ProfileStore.save(p);
   }
 
-  void _editProfile(BuildContext context, UserProfile current) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (routeContext) => OnboardingScreen(
-          initial: current,
-          onDone: (p) {
-            _saveProfile(p);
-            Navigator.of(routeContext).pop();
-          },
-        ),
-      ),
-    );
+  Future<void> _editProfile(BuildContext context, UserProfile current) async {
+    final p = await showProfileSheet(context, current);
+    if (p != null && p != current) _saveProfile(p);
   }
 
   @override
@@ -91,7 +82,7 @@ class _RunningCoachAppState extends State<RunningCoachApp> {
     );
   }
 
-  Widget _app(UserProfile? profile) {
+  Widget _app(UserProfile profile) {
     return MaterialApp(
       title: 'Asisten Latihan',
       debugShowCheckedModeBanner: false,
@@ -105,16 +96,14 @@ class _RunningCoachAppState extends State<RunningCoachApp> {
                   .copyWith(textScaler: TextScaler.linear(_textScale!)),
               child: child!,
             ),
-      home: profile == null
-          ? OnboardingScreen(onDone: _saveProfile)
-          : Builder(
-              builder: (context) => HomeScreen(
-                flags: widget.flags,
-                profile: profile,
-                firebaseReady: widget.firebaseReady,
-                onEditProfile: () => _editProfile(context, profile),
-              ),
-            ),
+      home: Builder(
+        builder: (context) => HomeScreen(
+          flags: widget.flags,
+          profile: profile,
+          firebaseReady: widget.firebaseReady,
+          onEditProfile: () => _editProfile(context, profile),
+        ),
+      ),
     );
   }
 }

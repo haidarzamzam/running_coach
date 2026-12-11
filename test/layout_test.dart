@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:running_coach/config/flags.dart';
 import 'package:running_coach/data/user_profile.dart';
 import 'package:running_coach/screens/home_screen.dart';
-import 'package:running_coach/screens/onboarding_screen.dart';
+import 'package:running_coach/screens/profile_sheet.dart';
 import 'package:running_coach/data/workouts.dart';
 import 'package:running_coach/screens/premium_screen.dart';
 import 'package:running_coach/data/routes.dart';
@@ -134,14 +134,23 @@ void main() {
           await tester.pumpWidget(const SizedBox());
         });
 
-        testWidgets('onboarding lays out without overflow: $name', (
+        testWidgets('target sheet lays out without overflow: $name', (
           tester,
         ) async {
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
           await tester.pumpWidget(
-            _wrap(OnboardingScreen(onDone: (_) {}), b, scale),
+            _wrap(
+              Scaffold(
+                body: ProfileForm(
+                  initial: UserProfile.demoDefault,
+                  onSave: (_) {},
+                ),
+              ),
+              b,
+              scale,
+            ),
           );
           await tester.pump();
           expect(tester.takeException(), isNull);

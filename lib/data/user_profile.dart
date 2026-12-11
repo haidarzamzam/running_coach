@@ -66,7 +66,7 @@ class UserProfile {
       'latihan $daysPerWeek hari per minggu.';
 }
 
-/// Persists the profile locally so onboarding only runs once.
+/// Persists the edited target locally between visits.
 class ProfileStore {
   static const _kGoal = 'profile.goal';
   static const _kLongest = 'profile.longestKm';
