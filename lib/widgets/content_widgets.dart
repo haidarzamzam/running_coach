@@ -14,17 +14,16 @@ class RouteSketch extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = RunColors.of(context);
     return AspectRatio(
-      aspectRatio: 16 / 9,
+      aspectRatio: 4 / 3,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: c.surfaceRaised,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(Radii.control),
         ),
         child: CustomPaint(
           painter: _RoutePainter(
             points: points,
-            line: c.accent,
-            grid: c.outline,
+            line: c.ink,
             start: WorkoutKind.easy.color,
           ),
         ),
@@ -37,31 +36,19 @@ class _RoutePainter extends CustomPainter {
   _RoutePainter({
     required this.points,
     required this.line,
-    required this.grid,
     required this.start,
   });
 
   final List<(double, double)> points;
   final Color line;
-  final Color grid;
   final Color start;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final gridPaint = Paint()
-      ..color = grid
-      ..strokeWidth = 1;
-    const cells = 6;
-    for (var i = 1; i < cells; i++) {
-      final x = size.width * i / cells;
-      final y = size.height * i / cells;
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
     if (points.length < 2) return;
 
     // Relative to size, with an inset, so the sketch scales at any width.
-    final inset = size.shortestSide * 0.08;
+    final inset = size.shortestSide * 0.14;
     Offset map((double, double) p) => Offset(
       inset + p.$1 * (size.width - inset * 2),
       inset + p.$2 * (size.height - inset * 2),
@@ -77,18 +64,18 @@ class _RoutePainter extends CustomPainter {
       Paint()
         ..color = line
         ..style = PaintingStyle.stroke
-        ..strokeWidth = (size.shortestSide * 0.035).clamp(2.5, 5)
+        ..strokeWidth = (size.shortestSide * 0.03).clamp(2.0, 3.0)
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
-    final r = (size.shortestSide * 0.04).clamp(4.0, 8.0);
+    final r = (size.shortestSide * 0.05).clamp(3.0, 5.0);
     canvas.drawCircle(map(points.first), r + 2, Paint()..color = line);
     canvas.drawCircle(map(points.first), r, Paint()..color = start);
   }
 
   @override
   bool shouldRepaint(_RoutePainter old) =>
-      old.points != points || old.line != line || old.grid != grid;
+      old.points != points || old.line != line;
 }
 
 class RouteCardView extends StatelessWidget {
@@ -115,47 +102,40 @@ class RouteCardView extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     return RunCard(
       highlight: highlight,
+      padding: const EdgeInsets.all(Gap.m),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          RouteSketch(points: sketch),
-          const SizedBox(height: Gap.m),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              SizedBox(width: 88, child: RouteSketch(points: sketch)),
+              const SizedBox(width: Gap.m),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       'Rute komunitas',
-                      style: RunText.label(color: c.muted),
+                      style: RunText.caption(color: c.muted),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(name, style: t.titleMedium),
-                  ],
-                ),
-              ),
-              const SizedBox(width: Gap.s),
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: distanceKm.toStringAsFixed(0),
-                      style: RunText.metric(32, color: c.ink),
-                    ),
-                    TextSpan(
-                      text: ' km',
-                      style: RunText.metricUnit(18, color: c.muted),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${distanceKm.toStringAsFixed(0)} km',
+                      style: RunText.metricUnit(18, color: c.ink),
                     ),
                   ],
                 ),
               ),
+              if (highlight) const UpdatedTag(),
             ],
           ),
           if (note != null && note!.isNotEmpty) ...[
-            const SizedBox(height: Gap.s),
+            const SizedBox(height: Gap.s + 4),
             Text(note!, style: t.bodyMedium?.copyWith(color: c.muted)),
           ],
         ],
@@ -205,7 +185,7 @@ class RaceBannerView extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: c.surfaceRaised,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(Radii.control),
                 ),
                 child: Column(
                   children: [
@@ -216,14 +196,10 @@ class RaceBannerView extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       d == null ? 'TBA' : monthsShort[d.month - 1],
-                      style: RunText.label(color: c.accent),
+                      style: RunText.caption(color: c.ink),
                     ),
                     if (d != null)
-                      Text(
-                        '${d.year}',
-                        style: RunText.label(color: c.muted)
-                            .copyWith(fontWeight: FontWeight.w500),
-                      ),
+                      Text('${d.year}', style: RunText.caption(color: c.muted)),
                   ],
                 ),
               ),
@@ -232,7 +208,7 @@ class RaceBannerView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Event lari', style: RunText.label(color: c.muted)),
+                    Text('Event lari', style: RunText.caption(color: c.muted)),
                     const SizedBox(height: 4),
                     Text(title, style: t.titleLarge),
                     if (subtitle != null && subtitle!.isNotEmpty) ...[
@@ -287,7 +263,10 @@ class TipTextView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Catatan pelatih', style: RunText.label(color: c.muted)),
+                  Text(
+                    'Catatan pelatih',
+                    style: RunText.caption(color: c.muted),
+                  ),
                   const SizedBox(height: 4),
                   Text(text, style: Theme.of(context).textTheme.bodyLarge),
                 ],
@@ -301,7 +280,7 @@ class TipTextView extends StatelessWidget {
 }
 
 class CoachAvatar extends StatelessWidget {
-  const CoachAvatar({super.key, this.size = 40});
+  const CoachAvatar({super.key, this.size = 32});
 
   final double size;
 
@@ -313,10 +292,10 @@ class CoachAvatar extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: c.ink, shape: BoxShape.circle),
         child: Text(
           'AL',
-          style: RunText.metric(size * 0.45, color: c.onAccent),
+          style: RunText.metric(size * 0.42, color: c.bg),
           textScaler: TextScaler.noScaling,
         ),
       ),

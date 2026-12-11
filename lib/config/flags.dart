@@ -65,9 +65,9 @@ class AppFlags extends ChangeNotifier {
   bool? _remoteSecureMode;
   bool? _remoteGenuiEnabled;
   String? _remoteModel;
-  ThemeMode _themeMode = ThemeMode.dark;
+  ThemeMode _themeMode = ThemeMode.light;
 
-  /// Dark first; light can be picked in the demo panel.
+  /// Light by default; the header toggle and the demo panel switch it.
   ThemeMode get themeMode => _themeMode;
 
   SecurityMode get securityMode => resolveSecurityMode(
@@ -109,9 +109,9 @@ class AppFlags extends ChangeNotifier {
             orElse: () => SecurityMode.beforeSecure,
           );
     _panelGenuiEnabled = prefs.getBool(_kPanelGenui);
-    _themeMode = prefs.getString(_kTheme) == 'light'
-        ? ThemeMode.light
-        : ThemeMode.dark;
+    _themeMode = prefs.getString(_kTheme) == 'dark'
+        ? ThemeMode.dark
+        : ThemeMode.light;
 
     final rc = _rc;
     if (rc == null) return;

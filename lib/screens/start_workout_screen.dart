@@ -130,7 +130,7 @@ class _StartWorkoutScreenState extends State<StartWorkoutScreen> {
                 Text(
                   running ? 'Sedang berlari' : 'Dijeda',
                   textAlign: TextAlign.center,
-                  style: RunText.label(color: running ? c.success : c.muted),
+                  style: RunText.caption(color: running ? c.success : c.muted),
                 ),
                 const SizedBox(height: Gap.s),
                 Semantics(
@@ -272,7 +272,7 @@ class _Stat extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: RunText.label(color: c.muted)),
+          Text(label, style: RunText.caption(color: c.muted)),
           const SizedBox(height: Gap.xs),
           FittedBox(
             fit: BoxFit.scaleDown,

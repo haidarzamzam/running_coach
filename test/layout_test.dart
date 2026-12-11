@@ -7,7 +7,7 @@ import 'package:running_coach/screens/home_screen.dart';
 import 'package:running_coach/screens/onboarding_screen.dart';
 import 'package:running_coach/data/workouts.dart';
 import 'package:running_coach/screens/premium_screen.dart';
-import 'package:running_coach/screens/routes_view.dart';
+import 'package:running_coach/data/routes.dart';
 import 'package:running_coach/screens/share_location_screen.dart';
 import 'package:running_coach/screens/start_workout_screen.dart';
 import 'package:running_coach/widgets/workout_widgets.dart';
@@ -63,15 +63,21 @@ void main() {
           );
           await tester.pump();
           expect(tester.takeException(), isNull);
-          final isDesktop = size.width >= 1024;
+          // One featured workout with the only "Mulai latihan" button.
           expect(
-            find.byType(NavigationRail),
-            isDesktop ? findsOneWidget : findsNothing,
+            find.text('Mulai latihan', skipOffstage: false),
+            findsOneWidget,
           );
-          expect(
-            find.byType(NavigationBar),
-            isDesktop ? findsNothing : findsOneWidget,
-          );
+          expect(find.text('Rute'), findsNothing);
+
+          // Opening a row of the week list must not overflow either.
+          final row = find
+              .byIcon(Icons.expand_more_rounded, skipOffstage: false)
+              .first;
+          await tester.ensureVisible(row);
+          await tester.tap(row);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
         });
 
         testWidgets('routes and race banner lay out: $name', (tester) async {
@@ -90,7 +96,13 @@ void main() {
                       buttonLabel: 'Lihat detail',
                       onPressed: () {},
                     ),
-                    SizedBox(height: size.height, child: const RoutesView()),
+                    for (final r in routes)
+                      RouteCardView(
+                        name: r.name,
+                        distanceKm: r.distanceKm,
+                        sketch: r.sketch,
+                        note: r.note,
+                      ),
                   ],
                 ),
               ),

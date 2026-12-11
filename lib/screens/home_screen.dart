@@ -19,7 +19,6 @@ import '../widgets/program_scope.dart';
 import '../widgets/workout_widgets.dart';
 import 'default_program.dart';
 import 'premium_screen.dart';
-import 'routes_view.dart';
 import 'share_location_screen.dart';
 import 'start_workout_screen.dart';
 
@@ -253,8 +252,6 @@ class HomeScreenState extends State<HomeScreen> {
   static const tabletMin = 600.0;
   static const desktopMin = 1024.0;
 
-  int _tab = 0;
-
   @override
   Widget build(BuildContext context) {
     return ProgramScope(
@@ -266,40 +263,57 @@ class HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _header(BuildContext context, {bool showGoal = true}) {
+  Widget _header(BuildContext context) {
     final c = RunColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: Gap.s,
-          runSpacing: Gap.s,
+        Row(
           children: [
-            SecretTapDetector(
-              onTriggered: openDemoPanel,
-              child: Semantics(
-                header: true,
-                child: Text(
-                  'Asisten Latihan',
-                  style: Theme.of(context).textTheme.titleLarge,
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SecretTapDetector(
+                  onTriggered: openDemoPanel,
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Asisten Latihan',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
                 ),
               ),
+            ),
+            IconButton(
+              tooltip: dark ? 'Pakai tema terang' : 'Pakai tema gelap',
+              onPressed: () => widget.flags.setThemeMode(
+                dark ? ThemeMode.light : ThemeMode.dark,
+              ),
+              icon: Icon(
+                dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                color: c.muted,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Gap.xs),
+        Wrap(
+          spacing: Gap.s,
+          runSpacing: Gap.s,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ActionChip(
+              avatar: Icon(Icons.flag_outlined, size: 18, color: c.muted),
+              label: Text(widget.profile.chipLabel),
+              tooltip: 'Ganti target',
+              onPressed: widget.onEditProfile,
             ),
             ModeLabel(mode: widget.flags.securityMode),
           ],
         ),
-        if (showGoal) ...[
-          const SizedBox(height: Gap.s),
-          ActionChip(
-            avatar: Icon(Icons.flag_rounded, size: 18, color: c.accent),
-            label: Text(widget.profile.chipLabel),
-            tooltip: 'Ganti target',
-            onPressed: widget.onEditProfile,
-          ),
-        ],
       ],
     );
   }
@@ -313,63 +327,57 @@ class HomeScreenState extends State<HomeScreen> {
     docked: docked,
   );
 
-  /// Phone and tablet: one scrolling column, prompt docked at the bottom
-  /// (it rides up with the keyboard), bottom navigation for the two tabs.
+  /// Phone and tablet: one scrolling column with the prompt docked at the
+  /// bottom, so it rides up with the keyboard.
   Widget _mobile(BuildContext context) {
     final c = RunColors.of(context);
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: _tab == 1
-            ? const RoutesView()
-            : Column(
+        child: Column(
+          children: [
+            Material(
+              color: c.bg,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.xs, Gap.s),
+                child: _header(context),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(Gap.m, Gap.s, Gap.m, Gap.l),
                 children: [
-                  Material(
-                    color: c.bg,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        Gap.m,
-                        Gap.m,
-                        Gap.m,
-                        Gap.s,
-                      ),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: _header(context),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        Gap.m,
-                        Gap.s,
-                        Gap.m,
-                        Gap.l,
-                      ),
-                      children: [programArea(context, withCoachNote: true)],
-                    ),
-                  ),
-                  _promptBar(),
+                  _weekHeading(context, compact: true),
+                  const SizedBox(height: Gap.m),
+                  programArea(context, withCoachNote: true),
                 ],
               ),
-      ),
-      bottomNavigationBar: _inputFocus.hasFocus
-          ? null
-          : NavigationBar(
-              selectedIndex: _tab,
-              onDestinationSelected: (i) => setState(() => _tab = i),
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.directions_run_rounded),
-                  label: 'Latihan',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.route_rounded),
-                  label: 'Rute',
-                ),
-              ],
             ),
+            _promptBar(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// "Minggu ini" and its dates, e.g. "8–14 Desember".
+  Widget _weekHeading(BuildContext context, {bool compact = false}) {
+    final c = RunColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Wrap(
+      spacing: Gap.s + 4,
+      runSpacing: Gap.xs,
+      crossAxisAlignment: WrapCrossAlignment.end,
+      children: [
+        Text('Minggu ini', style: compact ? t.titleLarge : t.headlineMedium),
+        Padding(
+          padding: EdgeInsets.only(bottom: compact ? 2 : 5),
+          child: Text(
+            weekRangeLabel(DateTime.now()),
+            style: t.bodyLarge?.copyWith(color: c.muted),
+          ),
+        ),
+      ],
     );
   }
 
@@ -386,9 +394,14 @@ class HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(Gap.l, Gap.l, Gap.l, Gap.l),
         children: [
           _header(context),
-          const SizedBox(height: Gap.l),
-          Text('Mau latihan apa minggu ini?', style: t.titleMedium),
-          const SizedBox(height: Gap.s),
+          const SizedBox(height: Gap.xl),
+          Text('Minta asisten', style: t.titleMedium),
+          const SizedBox(height: Gap.xs),
+          Text(
+            'Ceritakan targetmu atau kondisi badan minggu ini.',
+            style: t.bodyMedium?.copyWith(color: c.muted),
+          ),
+          const SizedBox(height: Gap.m),
           _promptBar(docked: false),
           if (coach.isNotEmpty && _failure == null) ...[
             const SizedBox(height: Gap.l),
@@ -399,57 +412,29 @@ class HomeScreenState extends State<HomeScreen> {
     );
 
     final programPanel = ListView(
-      padding: const EdgeInsets.fromLTRB(Gap.l, Gap.l, Gap.l, Gap.xl),
+      padding: const EdgeInsets.fromLTRB(Gap.xl, Gap.l, Gap.xl, Gap.xl),
       children: [
-        Text('Program', style: t.headlineMedium),
-        const SizedBox(height: Gap.m),
+        _weekHeading(context),
+        const SizedBox(height: Gap.l),
         programArea(context, withCoachNote: false),
       ],
     );
 
     return Scaffold(
       body: SafeArea(
-        child: Row(
-          children: [
-            NavigationRail(
-              selectedIndex: _tab,
-              onDestinationSelected: (i) => setState(() => _tab = i),
-              labelType: NavigationRailLabelType.all,
-              leading: const Padding(
-                padding: EdgeInsets.only(bottom: Gap.m),
-                child: CoachAvatar(),
-              ),
-              destinations: const [
-                NavigationRailDestination(
-                  icon: Icon(Icons.directions_run_rounded),
-                  label: Text('Latihan'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.route_rounded),
-                  label: Text('Rute'),
-                ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1200),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                assistantPanel,
+                VerticalDivider(width: 1, color: c.outline),
+                Expanded(child: programPanel),
               ],
             ),
-            VerticalDivider(width: 1, color: c.outline),
-            Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1200),
-                  child: _tab == 1
-                      ? const RoutesView()
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            assistantPanel,
-                            VerticalDivider(width: 1, color: c.outline),
-                            Expanded(child: programPanel),
-                          ],
-                        ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -543,9 +528,9 @@ class HomeScreenState extends State<HomeScreen> {
         children
           ..add(
             Text(
-              'Pilih prompt cepat di bawah atau tulis kebutuhanmu. '
-              'Sambil menunggu, ini program bawaan untuk targetmu.',
-              style: t.bodyLarge?.copyWith(color: c.muted),
+              'Ini program bawaan untuk targetmu. Minta asisten kalau '
+              'mau disesuaikan.',
+              style: t.bodyMedium?.copyWith(color: c.muted),
             ),
           )
           ..add(fallback());
@@ -585,21 +570,24 @@ class ModeLabel extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(Radii.pill),
-          border: Border.all(color: color),
+          color: color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              secure ? Icons.lock_rounded : Icons.lock_open_rounded,
+              secure ? Icons.lock_outline_rounded : Icons.lock_open_rounded,
               size: 16,
               color: color,
             ),
             const SizedBox(width: 6),
             Flexible(
-              child: Text(mode.label, style: RunText.label(color: color)),
+              child: Text(
+                mode.label,
+                style: RunText.caption(color: color)
+                    .copyWith(fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -622,9 +610,9 @@ class Notice extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(Gap.m),
       decoration: BoxDecoration(
-        color: tone.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: tone.withValues(alpha: 0.6)),
+        color: tone.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(Radii.control),
+        border: Border.all(color: tone.withValues(alpha: 0.5)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -634,7 +622,7 @@ class Notice extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context).textTheme.bodyLarge
+              style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: c.ink),
             ),
           ),
@@ -737,26 +725,15 @@ class PromptBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           field,
-          const SizedBox(height: Gap.m),
-          Text('Prompt cepat', style: RunText.label(color: c.muted)),
-          const SizedBox(height: Gap.s),
-          for (final p in quickPrompts) ...[
-            OutlinedButton(
-              onPressed: canSend ? () => onSubmit(p) : null,
-              style: OutlinedButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Gap.m,
-                  vertical: Gap.s + 4,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                textStyle: Theme.of(context).textTheme.bodyMedium,
-              ),
-              child: Text(p),
+          const SizedBox(height: Gap.l),
+          Text('Contoh permintaan', style: RunText.caption(color: c.muted)),
+          const SizedBox(height: Gap.xs),
+          for (var i = 0; i < quickPrompts.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            _PromptRow(
+              text: quickPrompts[i],
+              onTap: canSend ? () => onSubmit(quickPrompts[i]) : null,
             ),
-            const SizedBox(height: Gap.s),
           ],
         ],
       );
@@ -791,6 +768,66 @@ class PromptBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PromptRow extends StatelessWidget {
+  const _PromptRow({required this.text, this.onTap});
+
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RunColors.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Gap.s + 2),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  text,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: onTap == null ? c.muted : c.ink),
+                ),
+              ),
+              const SizedBox(width: Gap.s),
+              Icon(Icons.arrow_forward_rounded, size: 18, color: c.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "8–14 Desember", or "29 Des – 4 Jan" across months.
+String weekRangeLabel(DateTime now) {
+  const months = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+  final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+  final sunday = DateTime(monday.year, monday.month, monday.day + 6);
+  if (monday.month == sunday.month) {
+    return '${monday.day}–${sunday.day} ${months[monday.month - 1]}';
+  }
+  String short(DateTime d) => '${d.day} ${months[d.month - 1].substring(0, 3)}';
+  return '${short(monday)} – ${short(sunday)}';
 }
 
 /// UI events from generated UI end here and are handled by the app. Nothing

@@ -24,7 +24,9 @@ ATURAN TAMPILAN:
 - Kirim UI bertahap supaya kartu muncul satu per satu: updateComponents pertama berisi "root" dan WeekPlan (id "week"), lalu satu updateComponents untuk tiap komponen berikutnya.
 - Satu WorkoutCard untuk tiap hari latihan (bukan hari istirahat). ID kartu pakai nama hari: "card-senin", "card-selasa", "card-rabu", "card-kamis", "card-jumat", "card-sabtu", "card-minggu".
 - Untuk permintaan lanjutan (misalnya meringankan minggu ini), JANGAN buat surface baru. Kirim updateComponents ke "$programSurfaceId" yang hanya berisi komponen yang berubah, dengan ID yang sama. Komponen yang tidak berubah jangan dikirim ulang. Kalau daftar kartu berubah, kirim ulang "root".
-- Di luar blok JSON, tulis 1 sampai 2 kalimat pendek bahasa Indonesia yang santai untuk menjelaskan programnya atau perubahannya.
+- Program selalu lengkap: WeekPlan plus WorkoutCard untuk tiap hari latihan. RouteCard hanya ditambahkan kalau user meminta rute, dan tidak pernah menggantikan WorkoutCard.
+- Gaya teks: tanpa tanda seru dan tanpa emoji. Judul latihan singkat (misalnya "Easy run", "Tempo", "Long run"). Detail cukup satu kalimat faktual. Judul WeekPlan pakai huruf kapital hanya di awal (misalnya "Minggu 1, persiapan HM").
+- Di luar blok JSON, tulis 1 sampai 2 kalimat pendek bahasa Indonesia untuk menjelaskan programnya atau perubahannya.
 ''';
 
 String _todayLine() {

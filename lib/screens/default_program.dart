@@ -97,8 +97,8 @@ class DefaultProgram extends StatelessWidget {
         ProgramBlock(
           child: WeekPlanView(
             title:
-                'Program bawaan ${profile.goal.code} · minggu 1 '
-                'dari ${profile.goal.programWeeks}',
+                'Program bawaan ${profile.goal.code} · minggu 1 dari '
+                '${profile.goal.programWeeks}',
             days: days,
             onTapDay: ctrl?.scrollToDay,
           ),
@@ -107,6 +107,7 @@ class DefaultProgram extends StatelessWidget {
           if (e.value != 'REST')
             ProgramBlock(
               isWorkoutCard: true,
+              day: e.key,
               child: DayAnchor(
                 day: e.key,
                 child: Builder(

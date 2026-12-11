@@ -72,11 +72,22 @@ CatalogItem programItem({required String description}) => CatalogItem(
           if (ctx.getComponent(id) case final comp?)
             ProgramBlock(
               isWorkoutCard: comp.type == 'WorkoutCard',
+              day: parseDay(comp.properties['day']),
+              isRest: _isRest(comp.properties),
               child: ctx.buildChild(id),
             )
           else
-            const ProgramBlock(child: SkeletonCard(), isWorkoutCard: true),
+            const ProgramBlock(child: SkeletonCard(), isPending: true),
       ],
     );
   },
 );
+
+/// Rest day in either catalog: `type: rest` (before) or `workoutId: REST`
+/// (after).
+bool _isRest(Map<String, Object?> p) {
+  final type = p['type'];
+  final id = p['workoutId'];
+  return (type is String && type.toLowerCase() == 'rest') ||
+      (id is String && id.toUpperCase() == 'REST');
+}

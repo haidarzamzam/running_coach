@@ -12,6 +12,7 @@ abstract final class Gap {
 
 abstract final class Radii {
   static const double card = 20;
+  static const double control = 12;
   static const double pill = 999;
 }
 
@@ -91,14 +92,14 @@ class RunColors extends ThemeExtension<RunColors> {
   );
 
   static const light = RunColors(
-    bg: Color(0xFFF6F5F1),
+    bg: Color(0xFFF7F7F5),
     surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFEDECE7),
-    ink: Color(0xFF121417),
-    muted: Color(0xFF5C6168),
+    surfaceRaised: Color(0xFFF0F0ED),
+    ink: Color(0xFF15171A),
+    muted: Color(0xFF5E636A),
     accent: Color(0xFF2559E0),
     onAccent: Color(0xFFFFFFFF),
-    outline: Color(0xFFDAD8D1),
+    outline: Color(0xFFE4E4E0),
     danger: Color(0xFFC62828),
     success: Color(0xFF1B7F4B),
   );
@@ -174,11 +175,18 @@ abstract final class RunText {
         fontFeatures: _tabular,
       );
 
-  /// Small uppercase labels such as workout chips.
+  /// Small uppercase labels for workout kind chips only.
   static TextStyle label({Color? color}) => GoogleFonts.inter(
     fontSize: 12,
     fontWeight: FontWeight.w700,
     letterSpacing: 0.6,
+    color: color,
+  );
+
+  /// Quiet sentence-case label above a group, e.g. "Catatan pelatih".
+  static TextStyle caption({Color? color}) => GoogleFonts.inter(
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
     color: color,
   );
 }
@@ -220,15 +228,16 @@ ThemeData buildTheme(Brightness brightness) {
   final text = inter.copyWith(
     displaySmall: inter.displaySmall?.copyWith(
       fontSize: 48,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w600,
     ),
     headlineMedium: inter.headlineMedium?.copyWith(
       fontSize: 32,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.4,
     ),
     titleLarge: inter.titleLarge?.copyWith(
       fontSize: 22,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w600,
     ),
     titleMedium: inter.titleMedium?.copyWith(
       fontSize: 16,
@@ -255,7 +264,7 @@ ThemeData buildTheme(Brightness brightness) {
     canvasColor: c.bg,
     textTheme: text,
     extensions: [c],
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: InkRipple.splashFactory,
     appBarTheme: AppBarTheme(
       backgroundColor: c.bg,
       foregroundColor: c.ink,
@@ -308,7 +317,9 @@ ThemeData buildTheme(Brightness brightness) {
     chipTheme: ChipThemeData(
       backgroundColor: c.surface,
       side: BorderSide(color: c.outline),
-      shape: pill,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.control),
+      ),
       labelStyle: text.bodyMedium?.copyWith(color: c.ink),
       padding: const EdgeInsets.symmetric(horizontal: Gap.s, vertical: 6),
     ),
@@ -321,15 +332,15 @@ ThemeData buildTheme(Brightness brightness) {
         vertical: 14,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(Radii.control),
         borderSide: BorderSide(color: c.outline),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(Radii.control),
         borderSide: BorderSide(color: c.outline),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(Radii.control),
         borderSide: BorderSide(color: c.accent, width: 2),
       ),
     ),
