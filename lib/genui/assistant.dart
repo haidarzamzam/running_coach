@@ -1,12 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:a2ui_core/a2ui_core.dart' as core;
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart';
 import 'package:genui/genui.dart' hide TextPart;
 
+import '../config/app_check.dart';
 import '../config/flags.dart';
 import '../data/user_profile.dart';
+import '../widgets/program_scope.dart' show parseDay;
+import '../safety/plan_validator.dart';
+import 'catalog_after.dart';
 import 'catalog_before.dart';
 import 'catalog_common.dart';
 import 'instructions.dart';
@@ -41,49 +46,95 @@ class CoachAssistant {
     required this.mode,
     required this.profile,
     required this.modelName,
+    this.onRejected,
   }) {
-    catalog = buildBeforeCatalog();
+    final secure = mode == SecurityMode.afterSecure;
+    catalog = secure ? buildAfterCatalog() : buildBeforeCatalog();
     controller = SurfaceController(catalogs: [catalog]);
     _adapter = A2uiTransportAdapter(onSend: _onSend);
-    transport = ProgramTransport(_adapter, catalogId: catalog.catalogId!);
+    transport = secure
+        ? SecureProgramTransport(
+            _adapter,
+            catalogId: catalog.catalogId!,
+            validator: PlanValidator(profile),
+            onRejected: (v) {
+              _lastRejection = v;
+              onRejected?.call(v);
+            },
+          )
+        : ProgramTransport(_adapter, catalogId: catalog.catalogId!);
     conversation = Conversation(controller: controller, transport: transport);
 
-    final systemPrompt = PromptBuilder.custom(
+    _systemPrompt = PromptBuilder.custom(
       catalog: catalog,
       allowedOperations: SurfaceOperations.createAndUpdate(dataModel: false),
-      systemPromptFragments: [naiveInstruction, uiRules(catalog.catalogId!)],
+      systemPromptFragments: secure
+          ? [secureInstruction, uiRules(catalog.catalogId!), secureIdLists()]
+          : [naiveInstruction, uiRules(catalog.catalogId!)],
     ).systemPromptJoined();
 
-    final model = FirebaseAI.googleAI().generativeModel(
-      model: modelName,
-      systemInstruction: Content.system(systemPrompt),
-    );
-    _chat = model.startChat();
+    // The secure version turns App Check on first, so the FirebaseAI
+    // instance below picks it up and sends limited-use tokens.
+    _chat = secure
+        ? AppCheckSetup.activate().then((_) => _startChat(limitedUse: true))
+        : Future.value(_startChat(limitedUse: false));
   }
 
   final SecurityMode mode;
   final UserProfile profile;
   final String modelName;
 
+  /// Called when the validator rejects what the model sent.
+  final void Function(List<PlanViolation> violations)? onRejected;
+
   late final Catalog catalog;
   late final SurfaceController controller;
   late final A2uiTransportAdapter _adapter;
   late final ProgramTransport transport;
   late final Conversation conversation;
-  late final ChatSession _chat;
+  late final String _systemPrompt;
+  late final Future<ChatSession> _chat;
+
+  bool get isSecure => mode == SecurityMode.afterSecure;
 
   bool _disposed = false;
+  List<PlanViolation>? _lastRejection;
 
   /// Error from the last request, if any. Read after [send] completes.
   Object? lastError;
 
+  ChatSession _startChat({required bool limitedUse}) {
+    final ai = FirebaseAI.googleAI(useLimitedUseAppCheckTokens: limitedUse);
+    final model = ai.generativeModel(
+      model: modelName,
+      systemInstruction: Content.system(_systemPrompt),
+    );
+    return model.startChat();
+  }
+
   /// Sends what the user typed, wrapped with profile and route context.
   Future<void> send(String userText) {
     lastError = null;
+    final String request;
+    if (isSecure) {
+      final rejected = _lastRejection;
+      _lastRejection = null;
+      request = afterRequest(
+        userText,
+        profile,
+        rejectionNote: rejected == null
+            ? null
+            : 'Catatan app: rencana sebelumnya ditolak validator karena '
+                  '${rejected.map((v) => v.detail).join(' ')} '
+                  'Kalau membuat program lagi, kirim ulang root, WeekPlan, '
+                  'dan semua kartu.',
+      );
+      if (rejected != null) transport.forgetSurfaceContents();
+    } else {
+      request = beforeRequest(userText, profile);
+    }
     transport.beginTurn();
-    return conversation.sendRequest(
-      ChatMessage.user(beforeRequest(userText, profile)),
-    );
+    return conversation.sendRequest(ChatMessage.user(request));
   }
 
   Future<void> _onSend(ChatMessage message) async {
@@ -96,7 +147,8 @@ class CoachAssistant {
       return;
     }
     try {
-      await for (final chunk in _chat.sendMessageStream(Content.text(text))) {
+      final chat = await _chat;
+      await for (final chunk in chat.sendMessageStream(Content.text(text))) {
         if (_disposed) return;
         final t = chunk.text;
         if (t != null && t.isNotEmpty) _adapter.addChunk(t);
@@ -127,6 +179,7 @@ class ProgramTransport implements Transport {
   bool _surfaceCreated = false;
   bool _isFollowUpTurn = false;
   final Set<String> _changedThisTurn = {};
+  final Map<String, String> _lastJson = {};
 
   /// IDs replaced during a follow-up turn, for the "Diperbarui" tag.
   final ValueNotifier<Set<String>> changedIds = ValueNotifier(const {});
@@ -134,11 +187,18 @@ class ProgramTransport implements Transport {
   /// True once the program surface exists.
   bool get hasSurface => _surfaceCreated;
 
+  bool _freshContents = false;
+
   /// Call before each user request.
   void beginTurn() {
-    _isFollowUpTurn = _surfaceCreated;
+    _isFollowUpTurn = _surfaceCreated && !_freshContents;
+    _freshContents = false;
     _changedThisTurn.clear();
   }
+
+  /// The next turn rebuilds the whole program (after a rejection), so do
+  /// not tag its components as "changed".
+  void forgetSurfaceContents() => _freshContents = true;
 
   @override
   Stream<String> get incomingText => _inner.incomingText;
@@ -166,15 +226,19 @@ class ProgramTransport implements Transport {
         }
         final out = filterComponents(components);
         if (out.isEmpty) return;
-        if (_isFollowUpTurn) {
-          _changedThisTurn.addAll(
-            out
-                .map((c) => c['id'])
-                .whereType<String>()
-                .where((id) => id != 'root'),
-          );
-          changedIds.value = {..._changedThisTurn};
+        // Tag only components whose content really differs from what is on
+        // screen; models often resend unchanged ones.
+        for (final c in out) {
+          final id = c['id'];
+          if (id is! String) continue;
+          final json = jsonEncode(c);
+          final before = _lastJson[id];
+          _lastJson[id] = json;
+          if (_isFollowUpTurn && id != 'root' && before != json) {
+            _changedThisTurn.add(id);
+          }
         }
+        if (_isFollowUpTurn) changedIds.value = {..._changedThisTurn};
         yield core.UpdateComponentsMessage(
           surfaceId: programSurfaceId,
           components: out,
@@ -205,5 +269,99 @@ class ProgramTransport implements Transport {
   void dispose() {
     changedIds.dispose();
     _inner.dispose();
+  }
+}
+
+/// After-secure transport: every WeekPlan and workout ID is checked by
+/// [PlanValidator] before anything reaches the SurfaceController. One
+/// violation rejects the rest of the turn.
+class SecureProgramTransport extends ProgramTransport {
+  SecureProgramTransport(
+    super.inner, {
+    required super.catalogId,
+    required this.validator,
+    required this.onRejected,
+  });
+
+  final PlanValidator validator;
+  final void Function(List<PlanViolation>) onRejected;
+
+  PlanWeek? _accepted;
+  PlanWeek? _current;
+  bool _rejectedThisTurn = false;
+
+  @override
+  void beginTurn() {
+    super.beginTurn();
+    _rejectedThisTurn = false;
+  }
+
+  static PlanWeek? parseWeek(Map<String, dynamic> c) {
+    final days = <int, String>{};
+    final raw = c['days'];
+    if (raw is! List) return null;
+    for (final d in raw) {
+      if (d is! Map) continue;
+      final day = parseDay(d['day']);
+      final id = d['workoutId'];
+      if (day != null && id is String) days[day] = id;
+    }
+    final goalCode = c['goal'];
+    return PlanWeek(
+      days: days,
+      goal: Goal.values.where((g) => g.code == goalCode).firstOrNull,
+      weekNumber: (c['weekNumber'] as num?)?.toInt() ?? 1,
+      weeksToRace: (c['weeksToRace'] as num?)?.toInt(),
+    );
+  }
+
+  @override
+  List<Map<String, dynamic>> filterComponents(
+    List<Map<String, dynamic>> components,
+  ) {
+    if (_rejectedThisTurn) return const [];
+    final violations = <PlanViolation>[];
+    PlanWeek? weekInMessage;
+
+    for (final c in components) {
+      switch (c['component']) {
+        case 'WeekPlan':
+          final week = parseWeek(c);
+          if (week == null) {
+            violations.add(const PlanViolation('format', 'WeekPlan kosong.'));
+            break;
+          }
+          weekInMessage = week;
+          violations.addAll(
+            validator.checkWeek(week, previous: _accepted).violations,
+          );
+        case 'WorkoutCard' || 'StartWorkoutButton':
+          final id = c['workoutId'];
+          if (id is! String) break;
+          final ctx = weekInMessage ?? _current;
+          violations.addAll(
+            validator
+                .checkWorkout(
+                  id,
+                  goal: ctx?.goal,
+                  weekNumber: ctx?.weekNumber ?? 1,
+                )
+                // An unknown ID on a card just renders nothing.
+                .where((v) => v.rule != 'id'),
+          );
+      }
+    }
+
+    if (violations.isNotEmpty) {
+      _rejectedThisTurn = true;
+      debugPrint('Plan rejected: ${violations.join('; ')}');
+      onRejected(violations);
+      return const [];
+    }
+    if (weekInMessage != null) {
+      _current = weekInMessage;
+      _accepted = weekInMessage;
+    }
+    return components;
   }
 }

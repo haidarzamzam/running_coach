@@ -1,0 +1,43 @@
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:flutter/foundation.dart';
+
+/// App Check for the after-secure version.
+///
+/// Nothing secret lives in the code. Pass values at build time:
+///   --dart-define=RECAPTCHA_ENTERPRISE_SITE_KEY=...   (web, production)
+///   --dart-define=APP_CHECK_DEBUG_TOKEN=...           (emulator, CI, laptop)
+/// Without a site key, web falls back to the debug provider; the JS SDK then
+/// prints a debug token in the browser console to register in the console.
+abstract final class AppCheckSetup {
+  static const _siteKey = String.fromEnvironment(
+    'RECAPTCHA_ENTERPRISE_SITE_KEY',
+  );
+  static const _debugToken = String.fromEnvironment('APP_CHECK_DEBUG_TOKEN');
+
+  static Future<void>? _activation;
+
+  /// True once [activate] has been called in this session. App Check cannot
+  /// be switched off again without restarting the app.
+  static bool get isActive => _activation != null;
+
+  /// Activates once; later calls return the same future.
+  static Future<void> activate() => _activation ??= _activate();
+
+  static Future<void> _activate() async {
+    final debugToken = _debugToken.isEmpty ? null : _debugToken;
+    final WebProvider web = _siteKey.isNotEmpty
+        ? ReCaptchaEnterpriseProvider(_siteKey)
+        : WebDebugProvider(debugToken: debugToken);
+    final AndroidAppCheckProvider android = (debugToken != null || kDebugMode)
+        ? AndroidDebugProvider(debugToken: debugToken)
+        : const AndroidPlayIntegrityProvider();
+    try {
+      await FirebaseAppCheck.instance.activate(
+        providerWeb: web,
+        providerAndroid: android,
+      );
+    } catch (e) {
+      debugPrint('App Check activation failed: $e');
+    }
+  }
+}

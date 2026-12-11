@@ -1,12 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:genui/genui.dart' show Surface;
+import 'package:genui/genui.dart'
+    show ActionDelegate, Surface, UiEvent, UserActionEvent;
 
 import '../config/flags.dart';
 import '../demo/demo_panel.dart';
 import '../data/user_profile.dart';
+import '../data/workouts.dart';
 import '../genui/assistant.dart';
+import '../genui/catalog_after.dart' show startWorkoutEvent;
+import '../safety/plan_validator.dart';
+import '../safety/text_sanitizer.dart';
 import '../genui/catalog_common.dart';
 import '../theme/app_theme.dart';
 import '../widgets/content_widgets.dart';
@@ -63,6 +68,7 @@ class HomeScreenState extends State<HomeScreen> {
   _Phase _phase = _Phase.idle;
   bool _hasSurface = false;
   String _coachText = '';
+  List<PlanViolation>? _rejection;
   AssistantFailure? _failure;
 
   @override
@@ -119,6 +125,9 @@ class HomeScreenState extends State<HomeScreen> {
       mode: _builtMode!,
       profile: widget.profile,
       modelName: _builtModel!,
+      onRejected: (v) {
+        if (mounted) setState(() => _rejection = v);
+      },
     );
     _assistant = a;
     a.transport.changedIds.addListener(_onChangedIds);
@@ -131,6 +140,14 @@ class HomeScreenState extends State<HomeScreen> {
         setState(() => _hasSurface = true);
       }
     });
+  }
+
+  /// Coach note from the model. The secure version strips links and keeps
+  /// it short; the before version shows it as written.
+  String get _coachNote {
+    final raw = _coachText.trim();
+    if (_builtMode != SecurityMode.afterSecure) return raw;
+    return TextSanitizer.truncate(TextSanitizer.removeLinks(raw), 280);
   }
 
   void _onChangedIds() {
@@ -147,6 +164,7 @@ class HomeScreenState extends State<HomeScreen> {
       _hasSurface = false;
       _coachText = '';
       _failure = null;
+      _rejection = null;
       _program.clearChanged();
     });
   }
@@ -165,6 +183,7 @@ class HomeScreenState extends State<HomeScreen> {
       _phase = _Phase.composing;
       _coachText = '';
       _failure = null;
+      _rejection = null;
     });
 
     final a = _assistant;
@@ -359,7 +378,7 @@ class HomeScreenState extends State<HomeScreen> {
   Widget _desktop(BuildContext context) {
     final c = RunColors.of(context);
     final t = Theme.of(context).textTheme;
-    final coach = _coachText.trim();
+    final coach = _rejection == null ? _coachNote : '';
 
     final assistantPanel = SizedBox(
       width: 400,
@@ -454,6 +473,18 @@ class HomeScreenState extends State<HomeScreen> {
           ),
         )
         ..add(fallback());
+    } else if (_rejection != null) {
+      children
+        ..add(
+          Notice(
+            icon: Icons.shield_rounded,
+            color: RunColors.of(context).success,
+            text:
+                'Program dari asisten melewati batas aman untuk level kamu '
+                'sekarang, ini program bawaan.\n${_rejection!.first.detail}',
+          ),
+        )
+        ..add(fallback());
     } else if (_failure != null) {
       children
         ..add(
@@ -469,8 +500,8 @@ class HomeScreenState extends State<HomeScreen> {
         )
         ..add(fallback());
     } else {
-      if (withCoachNote && _coachText.trim().isNotEmpty) {
-        children.add(TipTextView(text: _coachText.trim()));
+      if (withCoachNote && _coachNote.isNotEmpty) {
+        children.add(TipTextView(text: _coachNote));
       }
       if (_phase == _Phase.composing) {
         children.add(
@@ -498,6 +529,7 @@ class HomeScreenState extends State<HomeScreen> {
         children.add(
           Surface(
             key: ValueKey(_assistant),
+            actionDelegate: _AppActionDelegate(onStart: _startWorkout),
             surfaceContext: _assistant!.controller.contextFor(programSurfaceId),
           ),
         );
@@ -740,5 +772,35 @@ class PromptBar extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// UI events from generated UI end here and are handled by the app. Nothing
+/// is sent back to the model: starting a workout opens the native screen.
+class _AppActionDelegate implements ActionDelegate {
+  const _AppActionDelegate({required this.onStart});
+
+  final void Function(BuildContext context, WorkoutView view) onStart;
+
+  @override
+  bool handleEvent(
+    BuildContext context,
+    UiEvent event,
+    genUiContext,
+    buildWidget,
+  ) {
+    if (!event.isUserAction) return true;
+    final action = UserActionEvent.fromMap(event.toMap());
+    if (action.name == startWorkoutEvent) {
+      final w = workoutLibrary[action.context['workoutId']];
+      if (w != null) {
+        final day = action.context['day'];
+        onStart(
+          context,
+          WorkoutView.fromWorkout(w, day: day is int ? day : null),
+        );
+      }
+    }
+    return true;
   }
 }
