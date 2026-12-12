@@ -618,12 +618,18 @@ class HomeScreenState extends State<HomeScreen> {
         SkeletonCard(height: 160),
         SkeletonCard(),
         SkeletonCard(height: 96),
-      ] else if (_hasSurface)
-        // Text-only answer to a follow-up: the program did not change.
+      ] else if (_hasSurface && _assistant != null) ...[
+        // Text-only answer to a follow-up (for example a question): keep
+        // the latest version in view instead of an empty reply.
         Text(
-          'Program tidak berubah. Versi terakhir ada di balasan sebelumnya.',
+          'Program v$_versionCount · tidak berubah',
           style: RunText.caption(color: c.muted),
-        )
+        ),
+        Surface(
+          key: ValueKey(_assistant),
+          surfaceContext: _assistant!.controller.contextFor(programSurfaceId),
+        ),
+      ]
       // Text-only answer before any program (for example a refusal): keep
       // a program on screen instead of an empty reply.
       else
