@@ -11,6 +11,7 @@ import '../config/flags.dart';
 import '../data/user_profile.dart';
 import '../widgets/program_scope.dart' show parseDay;
 import '../safety/plan_validator.dart';
+import 'a2ui_text.dart';
 import 'catalog_after.dart';
 import 'catalog_before.dart';
 import 'catalog_common.dart';
@@ -149,10 +150,20 @@ class CoachAssistant {
     }
     try {
       final chat = await _chat;
+      final reply = StringBuffer();
       await for (final chunk in chat.sendMessageStream(Content.text(text))) {
         if (_disposed) return;
         final t = chunk.text;
-        if (t != null && t.isNotEmpty) _adapter.addChunk(t);
+        if (t == null || t.isEmpty) continue;
+        reply.write(t);
+        _adapter.addChunk(t);
+      }
+      // A block genui could not parse (prose written inside the JSON) is
+      // fed again without the prose, so the program still renders. It goes
+      // through the same transport, so the secure version still validates.
+      for (final json in A2uiText.repairBrokenBlocks(reply.toString())) {
+        debugPrint('Repaired an A2UI block that had prose inside it.');
+        _adapter.addChunk('\n```json\n$json\n```\n');
       }
     } catch (e) {
       lastError = e;

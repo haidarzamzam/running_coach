@@ -6,6 +6,7 @@ import 'package:genui/genui.dart' show Surface;
 import '../config/flags.dart';
 import '../demo/demo_panel.dart';
 import '../data/user_profile.dart';
+import '../genui/a2ui_text.dart';
 import '../genui/assistant.dart';
 import '../safety/plan_validator.dart';
 import '../safety/text_sanitizer.dart';
@@ -175,7 +176,8 @@ class HomeScreenState extends State<HomeScreen> {
   /// Coach note from the model. The secure version strips links and keeps
   /// it short; the before version shows it as written.
   String get _coachNote {
-    final raw = _coachText.trim();
+    // JSON the parser could not use is never shown as a note.
+    final raw = A2uiText.proseOnly(_coachText);
     if (_builtMode != SecurityMode.afterSecure) return raw;
     return TextSanitizer.truncate(TextSanitizer.removeLinks(raw), 280);
   }
