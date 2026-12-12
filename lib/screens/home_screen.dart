@@ -520,8 +520,8 @@ class HomeScreenState extends State<HomeScreen> {
     icon: Icons.shield_rounded,
     color: RunColors.of(context).success,
     text:
-        'Program dari asisten melewati batas aman untuk level kamu '
-        'sekarang, ini program bawaan.\n${v.first.detail}',
+        'Program dari asisten tidak lolos pemeriksaan keamanan, jadi ini '
+        'program bawaan dulu.\n${v.first.detail}',
   );
 
   Widget _failureNotice(AssistantFailure f) => Notice(
