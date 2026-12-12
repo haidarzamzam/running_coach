@@ -51,7 +51,9 @@ Widget scoped(
   );
 }
 
-/// Root container. Children that have not streamed in yet show a skeleton.
+/// Root container. Children that have not streamed in yet show a skeleton
+/// while the model is still sending; once the reply is done, an ID the
+/// model never filled in is simply left out.
 CatalogItem programItem({required String description}) => CatalogItem(
   name: 'Program',
   dataSchema: S.object(
@@ -64,8 +66,9 @@ CatalogItem programItem({required String description}) => CatalogItem(
     },
     required: ['children'],
   ),
-  widgetBuilder: (ctx) {
+  widgetBuilder: (ctx) => scoped(ctx, (ctrl, _) {
     final ids = listOf(ctx.data, 'children').whereType<String>().toList();
+    final streaming = ctrl?.streaming ?? false;
     return ProgramLayout(
       blocks: [
         for (final id in ids)
@@ -76,11 +79,11 @@ CatalogItem programItem({required String description}) => CatalogItem(
               isRest: _isRest(comp.properties),
               child: ctx.buildChild(id),
             )
-          else
+          else if (streaming)
             const ProgramBlock(child: SkeletonCard(), isPending: true),
       ],
     );
-  },
+  }),
 );
 
 /// Rest day in either catalog: `type: rest` (before) or `workoutId: REST`

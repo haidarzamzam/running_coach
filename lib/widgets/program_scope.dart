@@ -122,6 +122,17 @@ class ProgramController extends ChangeNotifier {
     );
   }
 
+  /// True while the model is still sending this turn. Missing components
+  /// show a skeleton only then.
+  bool get streaming => _streaming;
+  bool _streaming = false;
+
+  set streaming(bool value) {
+    if (_streaming == value) return;
+    _streaming = value;
+    notifyListeners();
+  }
+
   void markChanged(Set<String> ids) {
     _changed = ids;
     notifyListeners();

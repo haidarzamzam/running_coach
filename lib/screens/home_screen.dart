@@ -203,6 +203,7 @@ class HomeScreenState extends State<HomeScreen> {
       _failure = null;
       _rejection = null;
       _program.clearChanged();
+      _program.streaming = false;
     });
     // Start the fresh chat from its first message.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -244,6 +245,7 @@ class HomeScreenState extends State<HomeScreen> {
         );
       }
       _program.clearChanged();
+      _program.streaming = true;
       _currentPrompt = prompt;
       _turnHasProgram = false;
       _liveVersion = null;
@@ -257,6 +259,7 @@ class HomeScreenState extends State<HomeScreen> {
 
     final a = _assistant;
     if (a == null) {
+      _program.streaming = false;
       setState(() {
         _phase = _Phase.done;
         _failure = AssistantFailure.unavailable;
@@ -268,6 +271,7 @@ class HomeScreenState extends State<HomeScreen> {
     await Future<void>.delayed(const Duration(milliseconds: 120));
     if (!mounted || !identical(a, _assistant)) return;
 
+    _program.streaming = false;
     setState(() {
       _phase = _Phase.done;
       final err = a.lastError;
