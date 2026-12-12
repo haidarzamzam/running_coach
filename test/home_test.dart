@@ -67,6 +67,19 @@ void main() {
     expect(find.text('Tulis permintaan…'), findsOneWidget);
   });
 
+  testWidgets('reset chat is disabled until there is a chat', (tester) async {
+    final flags = await _flags();
+    await tester.pumpWidget(_home(flags));
+    await tester.pump();
+    final reset = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.restart_alt_rounded),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(reset.onPressed, isNull);
+  });
+
   testWidgets('kill switch shows the built-in program', (tester) async {
     final flags = await _flags();
     await flags.setPanelGenuiEnabled(false);

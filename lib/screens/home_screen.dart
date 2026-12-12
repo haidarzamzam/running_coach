@@ -202,6 +202,10 @@ class HomeScreenState extends State<HomeScreen> {
       _rejection = null;
       _program.clearChanged();
     });
+    // Start the fresh chat from its first message.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+    });
   }
 
   void openDemoPanel() {
@@ -417,6 +421,17 @@ class HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Reset chat',
+              // Nothing to reset until the first request.
+              onPressed: _currentPrompt == null ? null : resetSurface,
+              icon: Icon(
+                Icons.restart_alt_rounded,
+                color: _currentPrompt == null
+                    ? c.muted.withValues(alpha: 0.4)
+                    : c.muted,
               ),
             ),
             IconButton(
