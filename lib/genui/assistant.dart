@@ -74,8 +74,9 @@ class CoachAssistant {
     ).systemPromptJoined();
 
     // The secure version turns App Check on first, so the FirebaseAI
-    // instance below picks it up and sends limited-use tokens.
-    _chat = secure
+    // instance below picks it up and sends limited-use tokens. A build with
+    // APP_CHECK_OFF skips it; every other layer stays on.
+    _chat = secure && !AppCheckSetup.disabled
         ? AppCheckSetup.activate().then((_) => _startChat(limitedUse: true))
         : Future.value(_startChat(limitedUse: false));
   }
