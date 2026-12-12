@@ -4,14 +4,17 @@ import 'package:flutter/foundation.dart';
 /// App Check for the after-secure version.
 ///
 /// Nothing secret lives in the code. Pass values at build time:
-///   --dart-define=RECAPTCHA_ENTERPRISE_SITE_KEY=...   (web, production)
+///   --dart-define=RECAPTCHA_ENTERPRISE_SITE_KEY=...   (web, Fraud Defense)
+///   --dart-define=RECAPTCHA_V3_SITE_KEY=...           (web, reCAPTCHA v3)
 ///   --dart-define=APP_CHECK_DEBUG_TOKEN=...           (emulator, CI, laptop)
+/// Site keys are public. Never ship a debug token in a public web build.
 /// Without a site key, web falls back to the debug provider; the JS SDK then
 /// prints a debug token in the browser console to register in the console.
 abstract final class AppCheckSetup {
   static const _siteKey = String.fromEnvironment(
     'RECAPTCHA_ENTERPRISE_SITE_KEY',
   );
+  static const _v3SiteKey = String.fromEnvironment('RECAPTCHA_V3_SITE_KEY');
   static const _debugToken = String.fromEnvironment('APP_CHECK_DEBUG_TOKEN');
 
   static Future<void>? _activation;
@@ -27,6 +30,8 @@ abstract final class AppCheckSetup {
     final debugToken = _debugToken.isEmpty ? null : _debugToken;
     final WebProvider web = _siteKey.isNotEmpty
         ? ReCaptchaEnterpriseProvider(_siteKey)
+        : _v3SiteKey.isNotEmpty
+        ? ReCaptchaV3Provider(_v3SiteKey)
         : WebDebugProvider(debugToken: debugToken);
     final AndroidAppCheckProvider android = (debugToken != null || kDebugMode)
         ? AndroidDebugProvider(debugToken: debugToken)
