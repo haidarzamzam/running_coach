@@ -54,3 +54,6 @@ app.*.map.json
 **/app_check_debug_token*
 secrets/
 dart_defines*.json
+
+# Firebase CLI deploy cache
+.firebase/
